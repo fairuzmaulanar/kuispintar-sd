@@ -59,6 +59,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+button, input, select, textarea {
+  font-family: inherit;
+  line-height: inherit;
+}
+
 body {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-page);
@@ -71,7 +76,7 @@ body {
 }
 
 h1, h2, h3, h4, .brand-title, .fun-font {
-  font-family: 'Fredoka', cursive, sans-serif;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   letter-spacing: 0.02em;
 }
 
@@ -124,14 +129,14 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   transform: rotate(6deg) scale(1.08);
 }
 
-.brand-text h1 {
+.brand-text .brand-name {
   font-size: 1.35rem;
   color: var(--primary);
   line-height: 1.1;
   font-weight: 700;
 }
 
-.brand-text span {
+.brand-text .brand-tagline {
   font-size: 0.72rem;
   font-weight: 600;
   color: #F59E0B;
@@ -289,14 +294,14 @@ h1, h2, h3, h4, .brand-title, .fun-font {
     border-radius: 10px;
   }
 
-  .brand-text h1 {
+  .brand-text .brand-name {
     font-size: 1.15rem;
     white-space: nowrap;
     margin: 0;
     line-height: 1.15;
   }
 
-  .brand-text span {
+  .brand-text .brand-tagline {
     font-size: 0.68rem;
     padding: 1px 5px;
     white-space: nowrap;
@@ -344,11 +349,11 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 }
 
 @media (max-width: 580px) {
-  .brand-text span {
+  .brand-text .brand-tagline {
     display: none; /* Menyembunyikan badge 'Kurikulum Merdeka' di layar HP agar tidak patah 2 baris dan memberi ruang lega */
   }
 
-  .brand-text h1 {
+  .brand-text .brand-name {
     font-size: 1.08rem;
   }
 }
@@ -370,7 +375,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
     border-radius: 9px;
   }
 
-  .brand-text h1 {
+  .brand-text .brand-name {
     font-size: 0.98rem;
   }
 
@@ -415,7 +420,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
     display: none; /* Khusus layar ultra-mini 320px, tampilkan avatar dan poin bintang saja */
   }
 
-  .brand-text h1 {
+  .brand-text .brand-name {
     font-size: 0.9rem;
   }
 }
@@ -550,6 +555,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   }
 }
 
+.hero-text h1,
 .hero-text h2 {
   font-size: 1.75rem;
   font-weight: 700;
@@ -723,7 +729,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 }
 
 .fase-badge {
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1rem;
   font-weight: 700;
   padding: 0.3rem 0.8rem;
@@ -794,7 +800,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   border-radius: var(--radius-md);
   border: 1.5px solid #E2E8F0;
   background: #F8FAFC;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--text-muted);
@@ -946,7 +952,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   color: #FFFFFF;
   border: none;
   border-radius: var(--radius-md);
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 0.95rem;
   font-weight: 600;
   display: inline-flex;
@@ -1009,7 +1015,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-main);
@@ -1194,7 +1200,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.1rem;
   font-weight: 700;
   flex-shrink: 0;
@@ -1286,7 +1292,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   color: #FFFFFF;
   border: none;
   border-radius: var(--radius-md);
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.15rem;
   font-weight: 700;
   cursor: pointer;
@@ -1353,7 +1359,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 }
 
 .score-number {
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 2.25rem;
   font-weight: 700;
   line-height: 1;
@@ -1401,7 +1407,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 }
 
 .result-stat-item span.num {
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.35rem;
   font-weight: 700;
   display: block;
@@ -1433,7 +1439,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 .btn-result-action {
   padding: 0.75rem 1rem;
   border-radius: var(--radius-md);
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
@@ -1657,7 +1663,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.5rem;
   font-weight: 700;
   color: #FFFFFF;
@@ -1707,7 +1713,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 
 .lb-rank {
   width: 36px;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--text-muted);
@@ -1740,7 +1746,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 }
 
 .lb-pts {
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.1rem;
   font-weight: 700;
   color: var(--accent-amber);
@@ -1917,7 +1923,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   color: #FFFFFF;
   border: none;
   border-radius: var(--radius-md);
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.1rem;
   font-weight: 700;
   cursor: pointer;
@@ -2016,7 +2022,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 .badge-streak {
   background: linear-gradient(135deg, #F97316, #EF4444);
   color: #FFFFFF;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 0.8rem;
   font-weight: 700;
   padding: 0.2rem 0.6rem;
@@ -2067,7 +2073,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 }
 
 .doc-preview-num {
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--primary);
@@ -2157,7 +2163,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   border-radius: var(--radius-md);
   border: 1.5px solid #CBD5E1;
   background: #FFFFFF;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 0.88rem;
   font-weight: 600;
   color: var(--text-muted);
@@ -2234,7 +2240,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   border-bottom: 2px solid #1E293B;
 }
 
-[data-theme="dark"] .brand-text h1 {
+[data-theme="dark"] .brand-text .brand-name {
   color: #818CF8;
 }
 
@@ -2802,7 +2808,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 }
 
 .footer-brand-title strong {
-  font-family: 'Fredoka', cursive, sans-serif;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--primary);
@@ -2833,7 +2839,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
 }
 
 .author-pill strong {
-  font-family: 'Fredoka', cursive, sans-serif;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   color: var(--primary);
   font-weight: 700;
 }
@@ -3584,7 +3590,7 @@ h1, h2, h3, h4, .brand-title, .fun-font {
   padding: 0.7rem 1.2rem;
   border-radius: 14px;
   border: 2px solid transparent;
-  font-family: 'Fredoka', cursive, sans-serif;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
@@ -3670,7 +3676,7 @@ body.in-quiz .quiz-arena { padding-bottom: 260px; }
   border-radius: var(--radius-full);
   background: linear-gradient(135deg, #F97316, #EF4444);
   color: #FFFFFF;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 0.82rem;
   font-weight: 700;
   white-space: nowrap;
@@ -3702,7 +3708,7 @@ body.in-quiz .quiz-arena { padding-bottom: 260px; }
   justify-content: center;
   font-size: 0.72rem;
   font-weight: 800;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   background: #F1F5F9;
   color: #94A3B8;
   border: 2px solid #E2E8F0;
@@ -3760,7 +3766,7 @@ body.in-quiz .quiz-arena { padding-bottom: 260px; }
   border: 2px solid #E0E7FF;
   border-radius: 16px;
   padding: 0.55rem 0.85rem;
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 0.98rem;
   font-weight: 500;
   color: var(--text-main);
@@ -3936,7 +3942,7 @@ body.in-quiz .quiz-arena { padding-bottom: 260px; }
   position: fixed;
   z-index: 300;
   transform: translate(-50%, -50%);
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.8rem;
   font-weight: 700;
   color: #F59E0B;
@@ -3984,7 +3990,7 @@ body.in-quiz .quiz-feedback-box {
   box-shadow: 0 5px 0 #C2410C;
 }
 .feedback-icon { font-size: 2.2rem; animation: dotPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
-.feedback-title { font-family: 'Fredoka', cursive; font-size: 1.3rem; }
+.feedback-title { font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 1.3rem; }
 .feedback-text { font-size: 0.98rem; color: #334155; }
 .btn-next-question { font-size: 1.25rem; padding: 0.95rem 1.5rem; }
 .btn-next-question:active { transform: translateY(3px); }
@@ -4105,7 +4111,7 @@ body.in-quiz .quiz-feedback-box {
   background: #F0F9FF;
   border: 2px dashed #7DD3FC;
 }
-.profile-cloud-title { font-family: 'Fredoka', cursive; font-weight: 700; font-size: 1.02rem; margin-bottom: 0.6rem; }
+.profile-cloud-title { font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; font-size: 1.02rem; margin-bottom: 0.6rem; }
 .profile-kode-box {
   display: flex;
   align-items: center;
@@ -4118,7 +4124,7 @@ body.in-quiz .quiz-feedback-box {
 }
 .profile-kode-label { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); }
 .profile-kode-value {
-  font-family: 'Fredoka', cursive;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.45rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -4194,4 +4200,1492 @@ body.in-quiz .quiz-feedback-box {
   background: rgba(99, 102, 241, 0.12);
   border-color: rgba(129, 140, 248, 0.45);
   color: #C7D2FE;
+}
+
+/* ==========================================================================
+   v3.3.0 — UX REFRESH
+   Header tidak meluber, beranda ringkas, peta kelas tunggal, umpan balik
+   jawaban ✓/✗, hasil kuis dengan satu tombol utama, statistik & peringkat
+   yang jujur, target sentuh ≥ 44px, kontras lencana terkunci.
+   (Bagian ini sengaja diletakkan paling akhir agar menimpa aturan lama.)
+   ========================================================================== */
+
+/* ---------- Fokus keyboard yang jelas ---------- */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #818CF8;
+  outline-offset: 2px;
+}
+
+/* ---------- Header ---------- */
+.header-container {
+  padding: 0.6rem 1rem;
+  gap: 0.75rem;
+}
+
+.brand-wrapper {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.brand-text .brand-name {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.brand-text .brand-tagline {
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.nav-link {
+  white-space: nowrap;
+  min-height: 44px;
+}
+
+.nav-actions {
+  flex-shrink: 0;
+  gap: 0.4rem;
+}
+
+/* Menu atas hanya di layar lebar; tablet & HP memakai navigasi bawah */
+@media (min-width: 900px) and (max-width: 1023.98px) {
+  .nav-center { display: none; }
+  .mobile-nav-bar { display: flex; }
+  .main-wrapper { padding-bottom: 5.5rem; }
+}
+
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  font-size: 1.15rem;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+/* Chip profil sekarang <button>: hapus gaya bawaan browser */
+.profile-chip {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  text-align: left;
+}
+
+.install-chip {
+  min-height: 44px;
+}
+
+@media (max-width: 640px) {
+  .install-chip {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+    font-size: 1.05rem;
+  }
+  .install-chip-text { display: none; }
+}
+
+@media (max-width: 440px) {
+  .header-container { padding: 0.45rem 0.6rem; gap: 0.4rem; }
+  .profile-name-mini { display: none; }
+  .profile-chip { padding: 0.2rem 0.55rem 0.2rem 0.3rem; }
+  .profile-xp-mini { font-size: 0.78rem; }
+}
+
+@media (max-width: 359.98px) {
+  .brand-text { display: none; }
+}
+
+/* ---------- Navigasi bawah: target sentuh lebih besar ---------- */
+.mobile-nav-item {
+  min-height: 52px;
+}
+
+.mobile-nav-item span.icon {
+  font-size: 1.3rem;
+}
+
+.mobile-nav-item span:not(.icon) {
+  font-size: 0.72rem;
+}
+
+@media (max-width: 1023.98px) {
+  .pwa-install {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- Hero ringkas ---------- */
+.hero-card {
+  padding: 1.15rem 1rem 1.2rem;
+  margin-bottom: 1.5rem;
+}
+
+.hero-text h1 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  margin-bottom: 0.2rem;
+  color: #FFFFFF;
+}
+
+.hero-sub {
+  font-size: 0.92rem;
+  opacity: 0.95;
+}
+
+.hero-badges-row {
+  margin-top: 0.65rem;
+  gap: 0.4rem;
+}
+
+.hero-tag {
+  font-size: 0.8rem;
+}
+
+.hero-tag--class {
+  background: #FEF3C7;
+  color: #92400E;
+  font-weight: 700;
+}
+
+.hero-tag--school {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0369A1;
+  font-weight: 700;
+}
+
+@media (max-width: 639.98px) {
+  .hero-tag--school { display: none; }
+}
+
+.hero-level-progress-wrap {
+  margin-top: 0.75rem;
+}
+
+.level-progress-footer {
+  gap: 0.75rem;
+}
+
+.level-progress-footer span:last-child {
+  text-align: right;
+}
+
+.hero-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+
+.hero-play-btn {
+  justify-content: center;
+  min-height: 56px;
+  font-size: 1.25rem;
+  padding: 0.85rem 1.6rem;
+  border-radius: 18px;
+  box-shadow: 0 5px 0 #047857, 0 10px 22px rgba(4, 120, 87, 0.35);
+}
+
+.hero-play-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #047857;
+}
+
+.hero-cta-hint {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  text-align: center;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hero-promo-btn {
+  justify-content: center;
+  background: linear-gradient(135deg, #F59E0B, #D97706);
+  box-shadow: 0 4px 0 #B45309;
+}
+
+@media (min-width: 768px) {
+  .hero-card { padding: 1.5rem 1.75rem; }
+  .hero-text h1 { font-size: 1.85rem; }
+  .hero-cta { min-width: 250px; max-width: 290px; margin-top: 0; }
+}
+
+/* ---------- Judul bagian ---------- */
+.section-header {
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.section-title {
+  font-size: 1.3rem;
+}
+
+.section-link-btn {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.75rem;
+  min-height: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.section-link-btn:hover {
+  background: var(--primary-light);
+}
+
+/* ---------- Kartu mata pelajaran (sekarang <button>) ---------- */
+.subject-card {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-light);
+  min-height: 150px;
+  justify-content: flex-start;
+}
+
+.subject-count.is-progress {
+  color: #047857;
+  font-weight: 700;
+}
+
+.subject-done-badge {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font-size: 1rem;
+}
+
+[data-theme="dark"] .subject-count.is-progress { color: #34D399; }
+
+/* ---------- Ringkasan prestasi di beranda (4 kolom ringkas) ---------- */
+.stats-grid--dash {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1.75rem;
+}
+
+@media (max-width: 639.98px) {
+  .stats-grid--dash .stat-card {
+    flex-direction: column;
+    text-align: center;
+    gap: 0.35rem;
+    padding: 0.7rem 0.35rem;
+  }
+  .stats-grid--dash .stat-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 1.1rem;
+  }
+  .stats-grid--dash .stat-info h3 { font-size: 1.15rem; }
+  .stats-grid--dash .stat-info p { font-size: 0.7rem; line-height: 1.2; }
+}
+
+.stat-card,
+.stat-info {
+  min-width: 0;
+}
+
+/* ---------- Statistik: 1 kolom di HP, teks tidak terpotong ---------- */
+.stats-grid--analytics {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .stats-grid--analytics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.stats-grid--analytics .stat-info h3 {
+  font-size: 1rem;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.stats-grid--analytics #analytics-avg-score {
+  font-size: 1.6rem;
+}
+
+.analytics-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  background: var(--primary-light);
+  border: 2px dashed #C7D2FE;
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.1rem;
+  margin-bottom: 1.25rem;
+}
+
+.analytics-empty[hidden] { display: none; }
+
+.analytics-empty-icon { font-size: 2rem; line-height: 1; }
+
+.analytics-empty > div:nth-child(2) { flex: 1; min-width: 180px; }
+
+.analytics-empty strong { display: block; font-size: 1rem; color: var(--text-main); }
+
+.analytics-empty p { font-size: 0.85rem; color: var(--text-muted); margin: 0.15rem 0 0; }
+
+[data-theme="dark"] .analytics-empty { border-color: #4338CA; }
+
+.chart-card { margin-top: 1.25rem; }
+
+.chart-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 0.75rem; }
+
+.chart-wrap { width: 100%; }
+
+.chart-wrap canvas { display: block; max-width: 100%; }
+
+/* ---------- Peta Petualangan (pemilih kelas tunggal) ---------- */
+.fase-cards-grid {
+  margin-bottom: 2rem;
+}
+
+.fase-card h4 { font-size: 1.15rem; }
+
+.fase-emoji { font-size: 1.5rem; line-height: 1; }
+
+.fase-card.is-current::before {
+  content: '📍 Kamu di sini';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  z-index: 1;
+  box-shadow: 0 3px 8px rgba(79, 70, 229, 0.35);
+}
+
+.fase-card.is-current .fase-emoji { visibility: hidden; }
+
+.fase-card.is-locked-world {
+  box-shadow: none;
+}
+
+.fase-card.is-locked-world:hover {
+  transform: none;
+}
+
+.fase-card.is-locked-world h4,
+.fase-card.is-locked-world p {
+  opacity: 0.75;
+}
+
+.fase-card.is-locked-world .fase-badge::after {
+  content: ' 🔒';
+  font-size: 0.8em;
+}
+
+.fase-classes-pill {
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.fase-classes-pill .class-chip-btn {
+  min-height: 44px;
+  padding: 0.45rem 1rem;
+  font-size: 0.95rem;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.fase-classes-pill .class-chip-btn.active {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+
+@media (max-width: 639.98px) {
+  .fase-card { padding: 1rem; }
+  .fase-card.is-locked-world p { display: none; }
+  .fase-card.is-locked-world .fase-header { margin-bottom: 0.4rem; }
+}
+
+/* ---------- Lencana: cuplikan + kontras teks terkunci ---------- */
+.badges-showcase-grid { margin-bottom: 1rem; }
+
+.badges-showcase-grid.is-collapsed > .badge-card-item:nth-child(n+5) { display: none; }
+
+@media (min-width: 640px) {
+  .badges-showcase-grid.is-collapsed > .badge-card-item:nth-child(n+5) { display: block; }
+  .badges-showcase-grid.is-collapsed > .badge-card-item:nth-child(n+7) { display: none; }
+}
+
+@media (min-width: 1024px) {
+  .badges-showcase-grid.is-collapsed > .badge-card-item:nth-child(n+7) { display: block; }
+  .badges-showcase-grid.is-collapsed > .badge-card-item:nth-child(n+9) { display: none; }
+}
+
+.badge-card-item.locked {
+  opacity: 1;
+  filter: none;
+  background: #F8FAFC;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.badge-card-item.locked .badge-card-icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.badge-card-item.locked .badge-card-title { color: #475569; }
+
+.badge-card-item.locked .badge-card-desc { color: #64748B; }
+
+.badge-card-lock {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+[data-theme="dark"] .badge-card-item.locked {
+  opacity: 1 !important;
+  background: #111827 !important;
+  border: 1.5px dashed #334155 !important;
+}
+
+[data-theme="dark"] .badge-card-item.locked .badge-card-title { color: #CBD5E1 !important; }
+
+[data-theme="dark"] .badge-card-item.locked .badge-card-desc { color: #94A3B8 !important; }
+
+/* ---------- Daftar materi ---------- */
+.topic-pill-info { background: #E0E7FF; color: #4338CA; }
+.topic-pill-done { background: #D1FAE5; color: #065F46; }
+.topic-pill-new { background: #FEF3C7; color: #92400E; }
+[data-theme="dark"] .topic-pill-info { background: #312E81; color: #C7D2FE; }
+[data-theme="dark"] .topic-pill-done { background: #064E3B; color: #A7F3D0; }
+[data-theme="dark"] .topic-pill-new { background: #451A03; color: #FDE68A; }
+
+.btn-play-topic { min-height: 44px; }
+
+/* ---------- Arena kuis ---------- */
+.timer-pill.is-hidden { visibility: hidden; }
+
+.btn-exit-quiz,
+.btn-tts-speaker {
+  min-height: 44px;
+}
+
+.option-btn { position: relative; }
+
+/* Tanda ✓ / ✗ agar benar-salah tidak hanya dibedakan lewat warna */
+.option-btn.correct::after,
+.option-btn.wrong::after {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-size: 1rem;
+  font-weight: 800;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.2);
+  z-index: 2;
+}
+
+.option-btn.correct::after { content: '✓'; background: #10B981; }
+.option-btn.wrong::after { content: '✗'; background: #F43F5E; }
+
+[data-theme="dark"] .option-btn.correct::after,
+[data-theme="dark"] .option-btn.wrong::after { border-color: #1E293B; }
+
+.quiz-dots .dot.done-wrong {
+  background: #FFF1F2;
+  border-color: #FDA4AF;
+  color: #E11D48;
+  font-size: 0.85rem;
+}
+
+.quiz-dots .dot.done-timeout {
+  background: #FFF7ED;
+  border-color: #FDBA74;
+  color: #C2410C;
+}
+
+[data-theme="dark"] .quiz-dots .dot.done-wrong { background: #4C0519; border-color: #F43F5E; color: #FDA4AF; }
+[data-theme="dark"] .quiz-dots .dot.done-timeout { background: #431407; border-color: #F97316; color: #FDBA74; }
+
+/* ---------- Tombol aksi dasar (dulu tanpa padding bila dipakai sendiri) ---------- */
+.btn-primary-action,
+.btn-secondary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.7rem 1.1rem;
+  border-radius: var(--radius-md);
+  border-width: 1.5px;
+  border-style: solid;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  text-align: center;
+}
+
+.btn-primary-action { border-color: transparent; }
+
+/* ---------- Halaman hasil ---------- */
+.result-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.result-actions-main {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+}
+
+@media (min-width: 480px) {
+  .result-actions-main { grid-template-columns: 1fr 1fr; }
+}
+
+.result-actions .btn-result-action {
+  min-height: 52px;
+  font-size: 1.05rem;
+}
+
+.result-actions #btn-res-primary {
+  font-size: 1.15rem;
+  box-shadow: 0 5px 0 #3730A3;
+}
+
+.result-actions #btn-res-primary:active { transform: translateY(3px); box-shadow: 0 2px 0 #3730A3; }
+
+.btn-ghost-action {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1.5px solid transparent;
+}
+
+.btn-ghost-action:hover {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.result-links,
+.review-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  color: var(--text-soft);
+}
+
+.review-actions {
+  margin-top: 1.5rem;
+  gap: 0.65rem;
+}
+
+.review-actions .btn-result-action { min-height: 48px; padding: 0.7rem 1.2rem; }
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 0.6rem 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.link-btn:hover { color: var(--primary-hover); }
+
+/* ---------- Peringkat ---------- */
+.lb-me-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #EEF2FF, #F5F3FF);
+  border: 2px solid #C7D2FE;
+  margin-bottom: 1.25rem;
+}
+
+.lb-me-card[hidden],
+.podium-container[hidden] { display: none; }
+
+.lb-me-rank {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--primary);
+  min-width: 2.6rem;
+  text-align: center;
+}
+
+.lb-me-avatar { font-size: 1.9rem; line-height: 1; }
+
+.lb-me-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.lb-me-info strong { font-size: 0.95rem; color: var(--text-main); }
+
+.lb-me-info span { font-size: 0.8rem; color: var(--text-muted); }
+
+.lb-me-pts {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: #B45309;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .lb-me-card { background: #1E1B4B; border-color: #4338CA; }
+[data-theme="dark"] .lb-me-pts { color: #FBBF24; }
+
+.lb-row.is-me {
+  border-color: var(--primary) !important;
+  background: #EEF2FF !important;
+}
+
+[data-theme="dark"] .lb-row.is-me { background: #1E1B4B !important; }
+
+.podium-item.is-me .podium-avatar { box-shadow: 0 0 0 4px var(--primary); }
+
+.lb-you-pill {
+  display: inline-block;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  vertical-align: middle;
+}
+
+.lb-mapel-pill {
+  background: #EEF2FF;
+  color: #4338CA;
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-weight: 700;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .lb-mapel-pill { background: #312E81; color: #C7D2FE; }
+
+.lb-user-info { min-width: 0; }
+
+.empty-state {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--text-muted);
+}
+
+.empty-state-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+
+.empty-state h4 { font-size: 1.1rem; color: var(--text-main); margin-bottom: 0.25rem; }
+
+.empty-state p { font-size: 0.88rem; }
+
+/* ---------- Notifikasi (toast): teks panjang dibungkus, tidak terpotong ---------- */
+.app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 12px);
+  width: max-content;
+  max-width: min(92vw, 480px);
+  background: rgba(15, 23, 42, 0.95);
+  color: #FFFFFF;
+  padding: 0.7rem 1.1rem;
+  border-radius: 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  z-index: 1100;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.app-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (min-width: 1024px) {
+  .app-toast { bottom: 32px; }
+}
+
+body.in-quiz .app-toast {
+  bottom: auto;
+  top: calc(14px + env(safe-area-inset-top));
+}
+
+/* ---------- Modal ---------- */
+.modal-close-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.settings-modal { max-width: 480px; }
+
+.settings-group {
+  padding: 0.85rem 0;
+  border-top: 1.5px dashed var(--border-light);
+}
+
+.settings-group:first-of-type { border-top: none; padding-top: 0.25rem; }
+
+.settings-group-title {
+  font-weight: 800;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.5rem;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+.settings-row--static { cursor: default; }
+
+.settings-row strong { display: block; font-size: 0.98rem; color: var(--text-main); }
+
+.settings-row small,
+.settings-hint {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.settings-hint { margin-top: 0.35rem; }
+
+#settings-current-role-label { font-weight: 700; color: var(--primary); }
+
+.settings-modal .btn-primary-block { margin-top: 0.75rem; }
+
+.switch-input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 52px;
+  height: 30px;
+  border-radius: 9999px;
+  background: #CBD5E1;
+  position: relative;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  margin: 0;
+}
+
+.switch-input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.switch-input:checked { background: #10B981; }
+.switch-input:checked::after { transform: translateX(22px); }
+[data-theme="dark"] .switch-input { background: #475569; }
+[data-theme="dark"] .switch-input:checked { background: #10B981; }
+
+/* Modal "Kelas terkunci" */
+.locked-class-modal { max-width: 440px; text-align: center; }
+
+.locked-class-emoji { font-size: 3rem; line-height: 1; margin-bottom: 0.5rem; }
+
+.locked-class-heading {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+  color: var(--text-main);
+}
+
+.locked-class-text {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  margin-bottom: 1rem;
+  line-height: 1.5;
+}
+
+.locked-class-steps {
+  background: #FEF3C7;
+  border: 1.5px solid #FCD34D;
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  text-align: left;
+  margin-bottom: 1.1rem;
+}
+
+.locked-class-steps h4 { font-size: 0.92rem; color: #92400E; margin-bottom: 0.35rem; }
+
+.locked-class-steps ol {
+  padding-left: 1.25rem;
+  color: #78350F;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+#locked-class-xp-progress { font-weight: 700; color: #B45309; }
+
+.locked-class-actions { display: flex; flex-direction: column; gap: 0.6rem; }
+
+.locked-class-actions .btn { width: 100%; }
+
+[data-theme="dark"] .locked-class-steps { background: #451A03; border-color: #92400E; }
+[data-theme="dark"] .locked-class-steps h4,
+[data-theme="dark"] .locked-class-steps ol,
+[data-theme="dark"] #locked-class-xp-progress { color: #FDE68A; }
+
+/* ---------- Gerakan dikurangi ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .page-view,
+  .result-badge-icon,
+  .app-toast {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Layar sempit: cukup tampilkan sisa XP */
+@media (max-width: 419.98px) {
+  #xp-next-level-title { display: none; }
+}
+
+.lb-me-card { flex-wrap: wrap; }
+.lb-me-cta { margin-left: auto; }
+
+/* Header lebar: logo tidak boleh terjepit saat menu Studio Guru muncul */
+@media (min-width: 1024px) {
+  .brand-wrapper { flex-shrink: 0; }
+  .nav-center { gap: 0.2rem; min-width: 0; }
+  .nav-link { padding: 0.5rem 0.7rem; }
+}
+
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+  .profile-name-mini,
+  .brand-text .brand-tagline { display: none; }
+}
+
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+  .nav-link .nav-ico { display: none; }
+}
+
+/* Mode Guru punya 6 menu: ikon menu disembunyikan agar semua muat */
+@media (min-width: 1024px) {
+  body.is-teacher .nav-link .nav-ico { display: none; }
+}
+
+.lb-me-info { flex: 1 1 140px; }
+@media (max-width: 519.98px) {
+  .lb-me-cta { flex-basis: 100%; margin-left: 0; min-height: 44px; }
+}
+
+/* Layar pendek (HP kecil): lembar pembahasan lebih ringkas */
+@media (max-height: 620px) {
+  body.in-quiz .quiz-feedback-box { max-height: 48vh; padding-top: 0.85rem; }
+  body.in-quiz .feedback-icon { font-size: 1.7rem; }
+  body.in-quiz .feedback-text { font-size: 0.9rem; margin-bottom: 0.7rem; }
+}
+
+/* ==========================================================================
+   v3.4.0 — SISTEM GAME
+   Bintang, misi harian, tugas, tantangan, Latihan Ulang, jenis soal baru,
+   bantuan 50:50, bingkai avatar, peringkat mingguan, Mode Layar Kelas.
+   ========================================================================== */
+
+/* ---------- Hero: bintang kelas ---------- */
+.hero-stars-line {
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #FFFFFF;
+  background: rgba(15, 23, 42, 0.18);
+  border-radius: 12px;
+  padding: 0.45rem 0.75rem;
+  max-width: 480px;
+}
+.hero-stars-line b { color: #FDE68A; }
+.hero-stars-line[hidden] { display: none; }
+
+/* ---------- Kartu game di beranda ---------- */
+.game-cards {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.game-cards:empty { display: none; }
+@media (min-width: 900px) {
+  .game-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .game-cards .challenge-card { grid-column: 1 / -1; }
+}
+
+.game-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.challenge-card,
+.review-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.challenge-card { background: linear-gradient(135deg, #FFF7ED, #FEF3C7); border-color: #FDBA74; }
+.review-card { background: linear-gradient(135deg, #EFF6FF, #EEF2FF); border-color: #BFDBFE; }
+[data-theme="dark"] .challenge-card { background: #431407; border-color: #9A3412; }
+[data-theme="dark"] .review-card { background: #172554; border-color: #1D4ED8; }
+
+.game-card-icon { font-size: 2rem; line-height: 1; }
+.game-card-body { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.game-card-body strong { font-size: 0.98rem; color: var(--text-main); }
+.game-card-body span { font-size: 0.84rem; color: var(--text-muted); line-height: 1.4; }
+.game-card-actions { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
+.game-card-actions .btn { min-height: 44px; }
+
+.game-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.02rem;
+  margin-bottom: 0.55rem;
+  color: var(--text-main);
+}
+.game-card-count {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-light);
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.mission-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0;
+}
+.mission-row + .mission-row { border-top: 1px dashed var(--border-light); }
+.mission-icon { font-size: 1.25rem; width: 1.6rem; text-align: center; }
+.mission-body { flex: 1; min-width: 0; }
+.mission-text { display: block; font-size: 0.88rem; font-weight: 600; color: var(--text-main); }
+.mission-row.is-done .mission-text { color: var(--text-muted); text-decoration: line-through; }
+.mission-bar { height: 7px; background: #E2E8F0; border-radius: 9999px; margin-top: 0.3rem; overflow: hidden; }
+.mission-fill { height: 100%; background: linear-gradient(90deg, #10B981, #34D399); border-radius: 9999px; transition: width 0.4s ease; }
+.mission-reward { font-size: 0.78rem; font-weight: 800; color: #B45309; white-space: nowrap; }
+.mission-row.is-done .mission-reward { color: #059669; }
+.mission-foot { font-size: 0.76rem; color: var(--text-muted); margin-top: 0.35rem; }
+[data-theme="dark"] .mission-bar { background: #334155; }
+[data-theme="dark"] .mission-reward { color: #FBBF24; }
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+}
+.task-row + .task-row { border-top: 1px dashed var(--border-light); }
+.task-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.task-info strong { font-size: 0.88rem; color: var(--text-main); }
+.task-info span { font-size: 0.78rem; color: var(--text-muted); }
+.task-late { color: #DC2626 !important; font-weight: 700; }
+.task-row.is-done .task-info strong { color: var(--text-muted); }
+.task-row .btn { min-height: 44px; flex-shrink: 0; }
+
+/* ---------- Kartu mapel & materi: bintang ---------- */
+.subject-star-bar {
+  display: block;
+  width: 70%;
+  height: 6px;
+  margin-top: 0.55rem;
+  background: #E2E8F0;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+.subject-star-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #F59E0B, #FBBF24);
+  border-radius: 9999px;
+}
+[data-theme="dark"] .subject-star-bar { background: #334155; }
+
+.topic-stars {
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+  color: #F59E0B;
+  line-height: 1;
+  margin-bottom: 0.25rem;
+}
+
+/* ---------- Arena kuis: label poin, bantuan, jenis soal baru ---------- */
+.question-points { font-size: 0.8rem; font-weight: 700; color: #059669; }
+
+.quiz-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.35rem 0 0.6rem;
+  min-height: 0;
+}
+.hint-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 9999px;
+  border: 2px solid #FCD34D;
+  background: #FFFBEB;
+  color: #92400E;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.hint-btn[hidden] { display: none; }
+.hint-btn:disabled { opacity: 0.45; cursor: default; }
+.hint-count {
+  background: #F59E0B;
+  color: #FFFFFF;
+  border-radius: 9999px;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+}
+[data-theme="dark"] .hint-btn { background: #451A03; border-color: #B45309; color: #FDE68A; }
+
+.option-btn.hint-hidden {
+  opacity: 0.18 !important;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+.option-btn.try-again { animation: wrongShake 0.45s ease-in-out; }
+
+.options-grid.typed-mode { display: block; }
+
+.numpad-card,
+.tf-card {
+  background: var(--bg-card);
+  border: 2px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: 1rem;
+  max-width: 420px;
+  margin: 0 auto;
+  box-shadow: var(--shadow-sm);
+}
+
+.numpad-display {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 72px;
+  border: 3px solid #C7D2FE;
+  border-radius: 18px;
+  background: #F8FAFF;
+  margin-bottom: 0.85rem;
+  padding: 0.4rem 0.8rem;
+  transition: border-color 0.2s, background 0.2s;
+}
+.numpad-value {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 2.4rem;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: 0.05em;
+}
+.numpad-unit { font-size: 1.1rem; font-weight: 700; color: var(--text-muted); }
+.numpad-display.is-correct { border-color: #10B981; background: #ECFDF5; }
+.numpad-display.is-wrong { border-color: #F43F5E; background: #FFF1F2; animation: wrongShake 0.45s ease-in-out; }
+[data-theme="dark"] .numpad-display { background: #0F172A; border-color: #4338CA; }
+[data-theme="dark"] .numpad-display.is-correct { background: #064E3B; }
+[data-theme="dark"] .numpad-display.is-wrong { background: #4C0519; }
+
+.numpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
+}
+.numpad-key {
+  min-height: 58px;
+  border-radius: 16px;
+  border: 2px solid #E0E7FF;
+  background: #FFFFFF;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text-main);
+  box-shadow: 0 4px 0 #E0E7FF;
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+.numpad-key:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #E0E7FF; }
+.numpad-key:disabled { opacity: 0.5; cursor: default; }
+.numpad-del { font-size: 1.3rem; color: #E11D48; }
+.numpad-ok {
+  font-size: 1.05rem;
+  background: linear-gradient(135deg, #10B981, #059669);
+  color: #FFFFFF;
+  border-color: #059669;
+  box-shadow: 0 4px 0 #047857;
+}
+[data-theme="dark"] .numpad-key { background: #1E293B; border-color: #334155; box-shadow: 0 4px 0 #0F172A; }
+[data-theme="dark"] .numpad-ok { background: linear-gradient(135deg, #10B981, #059669); }
+
+.tf-statement {
+  font-size: 1.2rem;
+  text-align: center;
+  color: var(--text-main);
+  padding: 0.85rem;
+  background: #F8FAFF;
+  border-radius: 14px;
+  border: 2px dashed #C7D2FE;
+}
+.tf-statement strong { color: var(--primary); font-size: 1.3rem; }
+.tf-question { text-align: center; font-weight: 700; color: var(--text-muted); margin: 0.7rem 0; }
+.tf-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
+.tf-btn {
+  min-height: 72px;
+  border-radius: 18px;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 2.5px solid;
+  transition: transform 0.08s;
+}
+.tf-true { background: #ECFDF5; color: #047857; border-color: #6EE7B7; box-shadow: 0 5px 0 #6EE7B7; }
+.tf-false { background: #FFF1F2; color: #BE123C; border-color: #FDA4AF; box-shadow: 0 5px 0 #FDA4AF; }
+.tf-btn:active:not(:disabled) { transform: translateY(3px); }
+.tf-btn:disabled { cursor: default; opacity: 0.55; }
+.tf-btn.correct { opacity: 1; outline: 4px solid #10B981; outline-offset: 2px; }
+.tf-btn.wrong { opacity: 1; outline: 4px solid #F43F5E; outline-offset: 2px; animation: wrongShake 0.45s ease-in-out; }
+[data-theme="dark"] .tf-statement { background: #0F172A; border-color: #4338CA; }
+[data-theme="dark"] .tf-true { background: #064E3B; color: #A7F3D0; border-color: #10B981; box-shadow: 0 5px 0 #047857; }
+[data-theme="dark"] .tf-false { background: #4C0519; color: #FECDD3; border-color: #F43F5E; box-shadow: 0 5px 0 #9F1239; }
+
+/* ---------- Bingkai & mahkota avatar (hadiah level) ---------- */
+.frame-bronze { box-shadow: 0 0 0 3px #CD7F32 !important; }
+.frame-silver { box-shadow: 0 0 0 3px #94A3B8, 0 0 10px rgba(148, 163, 184, 0.7) !important; }
+.frame-gold { box-shadow: 0 0 0 3px #F59E0B, 0 0 12px rgba(245, 158, 11, 0.6) !important; }
+.frame-galaxy { box-shadow: 0 0 0 3px #8B5CF6, 0 0 0 6px #EC4899, 0 0 16px rgba(139, 92, 246, 0.7) !important; }
+.has-crown { position: relative; overflow: visible !important; }
+.has-crown::after {
+  content: '👑';
+  position: absolute;
+  top: -0.75em;
+  left: 50%;
+  transform: translateX(-50%) rotate(-8deg);
+  font-size: 0.6em;
+  line-height: 1;
+  pointer-events: none;
+}
+.profile-avatar-mini.has-crown::after { font-size: 0.75rem; top: -0.65rem; }
+
+/* ---------- Halaman hasil: rincian ---------- */
+.res-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: -0.5rem 0 1.25rem;
+  text-align: left;
+}
+.res-extras[hidden] { display: none; }
+.res-line {
+  font-size: 0.9rem;
+  color: var(--text-main);
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 0.5rem 0.75rem;
+}
+.res-line.res-good { background: #FFFBEB; border-color: #FDE68A; }
+.res-line.res-warn { background: #FFF7ED; border-color: #FDBA74; color: #9A3412; }
+.res-line.res-challenge { background: #EEF2FF; border-color: #C7D2FE; font-weight: 700; }
+[data-theme="dark"] .res-line { background: #0F172A; border-color: #334155; color: #E2E8F0; }
+[data-theme="dark"] .res-line.res-good { background: #422006; border-color: #B45309; }
+[data-theme="dark"] .res-line.res-warn { background: #431407; border-color: #9A3412; color: #FED7AA; }
+[data-theme="dark"] .res-line.res-challenge { background: #1E1B4B; border-color: #4338CA; }
+
+/* ---------- Peringkat: tombol periode ---------- */
+.segmented {
+  display: inline-flex;
+  background: #EEF2FF;
+  border-radius: 9999px;
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 1rem;
+}
+.segmented[hidden] { display: none; }
+.segmented button {
+  min-height: 40px;
+  padding: 0.4rem 1rem;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.segmented button.active { background: var(--bg-card); color: var(--primary); box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .segmented { background: #1E1B4B; }
+
+/* ---------- Profil: perkenalan ---------- */
+.onboarding-intro {
+  background: var(--primary-light);
+  border: 1.5px dashed #C7D2FE;
+  border-radius: 14px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.9rem;
+  color: var(--text-main);
+  margin-bottom: 1rem;
+}
+.onboarding-intro[hidden] { display: none; }
+
+/* ---------- Guru: bagikan tugas & rekap ---------- */
+.teacher-share-tools:empty { display: none; }
+.teacher-share-tools {
+  border-top: 1.5px solid var(--border-light);
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
+}
+.share-tools-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.share-tools-label { font-size: 0.85rem; font-weight: 700; color: var(--text-main); }
+.share-date { width: auto; max-width: 170px; padding: 0.45rem 0.6rem; }
+.share-tools-hint { font-size: 0.76rem; color: var(--text-muted); margin-top: 0.4rem; }
+.share-tools-row .btn { min-height: 40px; }
+
+.rekap-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem; }
+.rekap-filters .form-input { width: auto; max-width: 220px; padding: 0.5rem 0.7rem; }
+.rekap-msg { font-size: 0.85rem; color: var(--text-muted); padding: 0.5rem 0; }
+.rekap-table-wrap { max-height: 420px; overflow: auto; border: 1.5px solid var(--border-light); border-radius: 12px; }
+.rekap-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.rekap-table th { position: sticky; top: 0; background: var(--primary-light); color: var(--text-main); text-align: left; padding: 0.55rem 0.6rem; font-size: 0.78rem; }
+.rekap-table td { padding: 0.5rem 0.6rem; border-top: 1px solid var(--border-light); color: var(--text-main); vertical-align: top; }
+.rekap-table td small { display: block; color: var(--text-muted); font-size: 0.72rem; }
+.rekap-score { font-weight: 800; padding: 0.1rem 0.45rem; border-radius: 8px; }
+.rekap-score.ok { background: #D1FAE5; color: #065F46; }
+.rekap-score.low { background: #FEE2E2; color: #991B1B; }
+
+/* ---------- Mode Layar Kelas (proyektor) ---------- */
+body.class-screen-open { overflow: hidden; }
+.class-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: linear-gradient(160deg, #1E1B4B 0%, #312E81 55%, #4C1D95 100%);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.5rem;
+  overflow: auto;
+}
+.class-screen[hidden] { display: none; }
+.cs-top { display: flex; align-items: center; gap: 1rem; font-weight: 700; }
+.cs-title { flex: 1; font-size: 1.05rem; opacity: 0.9; }
+.cs-progress { background: rgba(255,255,255,0.15); padding: 0.3rem 0.8rem; border-radius: 9999px; }
+.cs-close {
+  width: 48px; height: 48px; border-radius: 50%; border: none;
+  background: rgba(255,255,255,0.15); color: #FFFFFF; font-size: 1.3rem; cursor: pointer;
+}
+.cs-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; padding: 1rem 0; }
+.cs-timer {
+  width: 96px; height: 96px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 2.6rem; font-weight: 700;
+  background: rgba(255,255,255,0.12);
+  border: 4px solid #A5B4FC;
+}
+.cs-timer.is-low { border-color: #F87171; color: #FECACA; animation: wrongShake 0.6s ease-in-out infinite; }
+.cs-question {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: clamp(1.5rem, 3.6vw, 3rem);
+  font-weight: 600;
+  text-align: center;
+  max-width: 1100px;
+  line-height: 1.25;
+}
+.cs-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; width: 100%; max-width: 1100px; }
+.cs-option {
+  display: flex; align-items: center; gap: 1rem;
+  font-size: clamp(1.1rem, 2.4vw, 2rem); font-weight: 700;
+  padding: 1rem 1.25rem; border-radius: 20px;
+  background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.25);
+  transition: all 0.3s ease;
+}
+.cs-letter {
+  width: 2.2em; height: 2.2em; flex-shrink: 0; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center; color: #FFFFFF;
+}
+.cs-option.opt-0 .cs-letter { background: #F97316; }
+.cs-option.opt-1 .cs-letter { background: #0EA5E9; }
+.cs-option.opt-2 .cs-letter { background: #EAB308; }
+.cs-option.opt-3 .cs-letter { background: #A855F7; }
+.cs-option.is-correct { background: #059669; border-color: #6EE7B7; transform: scale(1.03); }
+.cs-option.is-dim { opacity: 0.35; }
+.cs-expl { font-size: clamp(1rem, 1.8vw, 1.4rem); max-width: 1000px; text-align: center; background: rgba(255,255,255,0.12); padding: 0.75rem 1.25rem; border-radius: 16px; }
+.cs-expl[hidden] { display: none; }
+.cs-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; padding: 0.75rem 0; }
+.cs-controls button, .cs-controls select {
+  min-height: 48px; padding: 0.5rem 1.1rem; border-radius: 14px;
+  border: 2px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.12);
+  color: #FFFFFF; font-weight: 700; font-size: 1rem; cursor: pointer;
+}
+.cs-controls select option { color: #0F172A; }
+.cs-controls label { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.cs-controls .cs-primary { background: #10B981; border-color: #6EE7B7; }
+.cs-controls kbd { font-size: 0.72rem; background: rgba(0,0,0,0.25); padding: 0.1rem 0.35rem; border-radius: 6px; margin-left: 0.3rem; }
+.cs-teams { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; padding-bottom: 0.5rem; }
+.cs-team {
+  min-width: 170px; text-align: center; padding: 0.6rem 0.9rem; border-radius: 18px;
+  background: rgba(255,255,255,0.1); border: 3px solid var(--team);
+}
+.cs-team-name { font-weight: 700; outline: none; border-radius: 8px; padding: 0 0.3rem; }
+.cs-team-name:focus { background: rgba(255,255,255,0.15); }
+.cs-team-score { font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 2.6rem; font-weight: 700; color: var(--team); line-height: 1.1; }
+.cs-team-btns { display: flex; gap: 0.4rem; justify-content: center; }
+.cs-team-btns button {
+  min-width: 52px; min-height: 44px; border-radius: 12px; border: none;
+  background: var(--team); color: #FFFFFF; font-weight: 800; font-size: 1.1rem; cursor: pointer;
+}
+.cs-team-btns button:first-child { background: rgba(255,255,255,0.2); }
+.cs-finish { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.cs-finish-emoji { font-size: 5rem; }
+.cs-finish h2 { font-size: clamp(2rem, 4vw, 3.2rem); }
+.cs-rank { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; min-width: 320px; padding: 0; }
+.cs-rank li { display: flex; justify-content: space-between; font-size: 1.4rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 14px; background: rgba(255,255,255,0.1); border-left: 8px solid var(--team); }
+@media (max-width: 640px) {
+  .cs-options { grid-template-columns: 1fr; }
+  .class-screen { padding: 0.75rem; }
+}
+
+/* Misi harian bisa dilipat */
+.mission-card > summary {
+  list-style: none;
+  cursor: pointer;
+  margin-bottom: 0;
+  min-height: 32px;
+}
+.mission-card > summary::-webkit-details-marker { display: none; }
+.mission-card > summary::after {
+  content: '▾';
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  transition: transform 0.2s;
+}
+.mission-card[open] > summary { margin-bottom: 0.55rem; }
+.mission-card[open] > summary::after { transform: rotate(180deg); }
+.mission-summary-bar {
+  flex: 1;
+  height: 7px;
+  max-width: 140px;
+  margin-left: auto;
+  background: #E2E8F0;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+.mission-summary-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #10B981, #34D399); }
+[data-theme="dark"] .mission-summary-bar { background: #334155; }
+.mission-card .game-card-head > span:first-child { white-space: nowrap; }
+
+/* Kartu Latihan Ulang lebih ringkas di HP */
+@media (max-width: 639.98px) {
+  .review-card .game-card-body span { display: none; }
+  .review-card .game-card-icon { font-size: 1.6rem; }
+}
+
+@media (max-height: 820px) {
+  .cs-main { gap: 0.75rem; padding: 0.5rem 0; }
+  .cs-timer { width: 72px; height: 72px; font-size: 2rem; }
+  .cs-option { padding: 0.7rem 1rem; }
+  .cs-team-score { font-size: 2rem; }
+}
+
+@media (max-width: 639.98px) {
+  .hero-sub { display: none; }
+  .hero-text h1 { margin-bottom: 0.35rem; }
 }

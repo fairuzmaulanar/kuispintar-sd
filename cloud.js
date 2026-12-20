@@ -432,6 +432,7 @@ const Cloud = {
     if (!lb.notModified) {
       this._write(CLOUD_KEYS.SERVER_LEADERBOARD, {
         hash: lb.hash || '',
+        week: lb.week || '',
         students: lb.students || [],
         mapel: lb.mapel || [],
         scores: lb.scores || []
@@ -588,12 +589,14 @@ function isValidCloudUrl(url) {
 function expandLeaderboard(lb, selfPid) {
   const students = Array.isArray(lb.students) ? lb.students : [];
   const mapel = Array.isArray(lb.mapel) ? lb.mapel : [];
-  return (Array.isArray(lb.scores) ? lb.scores : []).map(([si, mi, poin]) => {
+  return (Array.isArray(lb.scores) ? lb.scores : []).map(([si, mi, poin, poinMinggu]) => {
     const st = students[si] || [];
     const m = mapel[mi] || [];
     return normalizeLeaderboardItem({
       pid: st[0], nama: st[1], sekolah: st[2], kelas: st[3], avatar: st[4], streak: st[5],
-      mapelId: m[0], mapelNama: m[1], totalPoin: poin, self: Boolean(selfPid) && st[0] === selfPid
+      mapelId: m[0], mapelNama: m[1], totalPoin: poin, self: Boolean(selfPid) && st[0] === selfPid,
+      // Server v3.4.0+: poin minggu ini (direset tiap Senin)
+      weekPoin: poinMinggu, week: lb.week
     });
   });
 }
@@ -611,7 +614,9 @@ function normalizeLeaderboardItem(item) {
     mapelNama: escapeHtml(item.mapelNama || ''),
     totalPoin: Number(item.totalPoin) || 0,
     streak: Number(item.streak) || 1,
-    self: Boolean(item.self)
+    self: Boolean(item.self),
+    weekPoin: (item.weekPoin === undefined || item.weekPoin === null) ? undefined : (Number(item.weekPoin) || 0),
+    week: item.week ? String(item.week) : undefined
   };
 }
 

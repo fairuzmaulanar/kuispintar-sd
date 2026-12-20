@@ -19,7 +19,11 @@ const AVATAR_LIST = [
   { id: 'elang', name: 'Elang Perkasa', emoji: '🦅', color: '#0284C7', reqLevel: 5 },
   { id: 'harimau', name: 'Harimau Tangguh', emoji: '🐯', color: '#EA580C', reqLevel: 8 },
   { id: 'lumba', name: 'Lumba-Lumba Jenius', emoji: '🐬', color: '#0D9488', reqLevel: 8 },
-  { id: 'naga', name: 'Naga Mahaguru', emoji: '🐉', color: '#E11D48', reqLevel: 10 }
+  { id: 'naga', name: 'Naga Mahaguru', emoji: '🐉', color: '#E11D48', reqLevel: 10 },
+  // Hadiah koleksi lencana (v3.4.0)
+  { id: 'unicorn', name: 'Unicorn Ajaib', emoji: '🦄', color: '#D946EF', reqLevel: 1, reqBadges: 5 },
+  { id: 'gurita', name: 'Gurita Cerdik', emoji: '🐙', color: '#F43F5E', reqLevel: 1, reqBadges: 10 },
+  { id: 'dino', name: 'Dino Pemberani', emoji: '🦖', color: '#16A34A', reqLevel: 1, reqBadges: 15 }
 ];
 const BADGE_DEFINITIONS = [
   {
@@ -115,7 +119,7 @@ const BADGE_DEFINITIONS = [
   {
     id: 'sahabat_pancasila',
     nama: 'Garuda Cilik',
-    icon: '\u{1F1EE}\u{1F1E9}',
+    icon: '\u{1F985}',
     deskripsi: 'Mendapatkan nilai minimal 90 pada kuis Pendidikan Pancasila.'
   },
   {
@@ -192,7 +196,7 @@ const KURIKULUM_STRUCTURE = {
     deskripsi: 'Fondasi literasi, numerasi dasar, dan pengenalan lingkungan sekitar.',
     mapel: [
       { id: 'pai', nama: 'Pendidikan Agama & Budi Pekerti', icon: '\u{1F54C}', warna: '#10B981' },
-      { id: 'pancasila', nama: 'Pendidikan Pancasila', icon: '\u{1F1EE}\u{1F1E9}', warna: '#EF4444' },
+      { id: 'pancasila', nama: 'Pendidikan Pancasila', icon: '\u{1F985}', warna: '#EF4444' },
       { id: 'bindonesia', nama: 'Bahasa Indonesia', icon: '\u{1F4D6}', warna: '#3B82F6' },
       { id: 'matematika', nama: 'Matematika', icon: '\u{1F522}', warna: '#F59E0B' },
       { id: 'pjok', nama: 'PJOK', icon: '\u26BD', warna: '#14B8A6' },
@@ -207,7 +211,7 @@ const KURIKULUM_STRUCTURE = {
     deskripsi: 'Pengembangan pemahaman konseptual, logika terstruktur, dan IPAS.',
     mapel: [
       { id: 'pai', nama: 'Pendidikan Agama & Budi Pekerti', icon: '\u{1F54C}', warna: '#10B981' },
-      { id: 'pancasila', nama: 'Pendidikan Pancasila', icon: '\u{1F1EE}\u{1F1E9}', warna: '#EF4444' },
+      { id: 'pancasila', nama: 'Pendidikan Pancasila', icon: '\u{1F985}', warna: '#EF4444' },
       { id: 'bindonesia', nama: 'Bahasa Indonesia', icon: '\u{1F4D6}', warna: '#3B82F6' },
       { id: 'matematika', nama: 'Matematika', icon: '\u{1F4D0}', warna: '#F59E0B' },
       { id: 'ipas', nama: 'IPAS (Sains & Sosial)', icon: '\u{1F52C}', warna: '#06B6D4' },
@@ -223,7 +227,7 @@ const KURIKULUM_STRUCTURE = {
     deskripsi: 'Penalaran kritis, analisis masalah ilmiah, komputasi, dan projek P5.',
     mapel: [
       { id: 'pai', nama: 'Pendidikan Agama & Budi Pekerti', icon: '\u{1F54C}', warna: '#10B981' },
-      { id: 'pancasila', nama: 'Pendidikan Pancasila', icon: '\u{1F1EE}\u{1F1E9}', warna: '#EF4444' },
+      { id: 'pancasila', nama: 'Pendidikan Pancasila', icon: '\u{1F985}', warna: '#EF4444' },
       { id: 'bindonesia', nama: 'Bahasa Indonesia', icon: '\u{1F4DA}', warna: '#3B82F6' },
       { id: 'matematika', nama: 'Matematika', icon: '\u{1F4CA}', warna: '#F59E0B' },
       { id: 'ipas', nama: 'IPAS (Sains & Sosial)', icon: '\u{1F30D}', warna: '#06B6D4' },

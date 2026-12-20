@@ -1,0 +1,20 @@
+# Berkas yang TIDAK perlu ikut tampil di situs Vercel.
+# Semuanya tetap tersimpan di GitHub, hanya tidak bisa dibuka publik
+# (misal: kuispintar-sd.vercel.app/Code.gs atau /prd.md).
+
+# Dokumen perencanaan & panduan
+README.md
+prd.md
+revisi.md
+PANDUAN-DATABASE.md
+
+# Kode server Google Apps Script (dipasang terpisah di script.google.com)
+Code.gs
+Migrasi.gs
+
+# Berkas alat bantu editor / AI
+ZettBOT.md
+.claude/
+.vscode/
+.idea/
+tools/

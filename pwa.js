@@ -273,8 +273,11 @@
     });
 
     let reloading = false;
+    // Kunjungan pertama juga memicu controllerchange (SW baru mengambil alih).
+    // Tampilkan "versi baru" hanya bila sebelumnya sudah ada SW yang aktif.
+    const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (reloading) return;
+      if (reloading || !hadController) return;
       reloading = true;
       pwaToast("Versi baru KuisPintar SD sudah siap", {
         label: "Muat Ulang",

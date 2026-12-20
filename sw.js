@@ -1,15 +1,16 @@
 /**
  * KuisPintar SD — Service Worker Engine
- * Versi: v2.7.0
+ * Versi: v4.0.0
  * Strategi Caching: Stale-While-Revalidate untuk aset lokal, Network-Only untuk Cloud API
  */
 
-const CACHE_NAME = 'kuispintar-v3.2.0';
+const CACHE_NAME = 'kuispintar-v4.0.0';
 const CORE_ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './game.js',
   './pwa.js',
   './config.js',
   './cloud.js',
@@ -21,7 +22,6 @@ const CORE_ASSETS = [
   './bank-soal/kelas-5.js',
   './bank-soal/kelas-6.js',
   './manifest.webmanifest',
-  './manifest.json',
   './icon-192.png',
   './icon-512.png',
   './icon.svg'

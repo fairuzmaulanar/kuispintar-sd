@@ -27,7 +27,8 @@ const state = {
     sound: true,
     tts: true,
     timerMode: 'santai', // 'santai', 'tantangan' (45s), 'cepat' (20s)
-    theme: 'light'
+    theme: 'light',
+    music: false
   },
   activeFase: 'faseA',
   selectedKelas: 1,
@@ -199,8 +200,9 @@ function initApp() {
   loadCustomQuizzes();
   if (typeof Cloud !== 'undefined') Cloud.applyCachedQuestions();
   loadUserData();
-  updateUserStreakRealtime();
   loadResultsHistory();
+  repairBadgeState();
+  if (typeof gameBoot === 'function') gameBoot(); // bintang, streak, link tugas/tantangan, library
   loadLeaderboard();
 
   // Setup DOM listeners
@@ -226,6 +228,8 @@ function initApp() {
 
   // Dashboard is immediately accessible and interactive from first load
   updateDashboardStats();
+  renderGameCards();
+  if (state.currentRole === 'student') maybeStartOnboarding();
 
   // Sinkronisasi database Google Sheets (antrean, soal guru, peringkat)
   if (typeof Cloud !== 'undefined') Cloud.init();
@@ -282,7 +286,7 @@ function applyTheme(themeName, showNotification = true) {
   }
 
   if (showNotification) {
-    showToast(finalTheme === 'dark' ? 'Mode Gelap Aktif 🌙 (Teks Putih Bersih)' : 'Mode Terang Aktif ☀️');
+    showToast(finalTheme === 'dark' ? 'Tampilan gelap aktif 🌙' : 'Tampilan terang aktif ☀️');
     if (state.settings.sound) playTone('click');
   }
 }
@@ -300,69 +304,9 @@ function getLocalDateString(d = new Date()) {
   return `${y}-${m}-${day}`;
 }
 
+// Streak kini hanya bertambah saat kuis selesai (lihat registerStudyDay di game.js).
 function updateUserStreakRealtime() {
-  if (!state.user) return;
-
-  const todayStr = getLocalDateString();
-  const lastDateStr = state.user.lastActiveDate;
-
-  // Initialize activeDates array for multi-day visit tracking
-  if (!Array.isArray(state.user.activeDates)) {
-    state.user.activeDates = lastDateStr ? [lastDateStr] : [todayStr];
-  }
-
-  if (!state.user.activeDates.includes(todayStr)) {
-    state.user.activeDates.push(todayStr);
-  }
-
-  if (!lastDateStr) {
-    state.user.lastActiveDate = todayStr;
-    state.user.streak = state.user.streak || 1;
-    saveUserData();
-    return;
-  }
-
-  if (lastDateStr === todayStr) {
-    // Already visited today. Ensure streak is at least 1 or matches recorded consecutive days
-    if (!state.user.streak || state.user.streak < 1) {
-      state.user.streak = 1;
-    }
-    return;
-  }
-
-  // Calculate day difference between calendar dates in user's local timezone
-  const lastParts = lastDateStr.split('-').map(Number);
-  const todayParts = todayStr.split('-').map(Number);
-  const lastD = new Date(lastParts[0], lastParts[1] - 1, lastParts[2]);
-  const currD = new Date(todayParts[0], todayParts[1] - 1, todayParts[2]);
-  const diffDays = Math.round((currD.getTime() - lastD.getTime()) / (1000 * 60 * 60 * 24));
-
-  if (diffDays >= 1) {
-    // If user opened across days, advance streak!
-    // If user opened across multiple days, reflect their multi-day engagement
-    const addStreak = diffDays === 1 ? 1 : Math.min(diffDays, 3);
-    state.user.streak = Math.max((state.user.streak || 1) + addStreak, diffDays + 1);
-  }
-
-  state.user.lastActiveDate = todayStr;
-
-  // Award streak badges if milestone reached
-  if (!state.user.badgesEarned) state.user.badgesEarned = [];
-  if (state.user.streak >= 3 && !state.user.badgesEarned.includes('streak_3')) {
-    state.user.badgesEarned.push('streak_3');
-    showToast('🔥 Luar biasa! Kamu meraih Lencana: Api Belajar (3 Hari Berturut-turut)!');
-  }
-  if (state.user.streak >= 7 && !state.user.badgesEarned.includes('streak_7')) {
-    state.user.badgesEarned.push('streak_7');
-    showToast('⚡ Hebat! Kamu meraih Lencana: Semangat Juara (7 Hari Berturut-turut)!');
-  }
-  if (state.user.streak >= 14 && !state.user.badgesEarned.includes('streak_14')) {
-    state.user.badgesEarned.push('streak_14');
-    showToast('👑 Fantastis! Kamu meraih Lencana: Raja Disiplin (14 Hari Berturut-turut)!');
-  }
-
-  saveUserData();
-  syncUserToLeaderboard();
+  if (typeof refreshStreak === 'function') refreshStreak();
 }
 
 function loadUserData() {
@@ -401,7 +345,7 @@ function loadUserData() {
         streak: 1,
         lastActiveDate: getLocalDateString(),
         activeDates: [getLocalDateString()],
-        badgesEarned: ['quiz_pertama'],
+        badgesEarned: [],
         isGuest: true
       };
     }
@@ -593,33 +537,44 @@ function syncUserToLeaderboard(mapelId = null, mapelNama = null, addedPoin = 0) 
   if (!state.user || !state.user.nama) return;
 
   if (mapelId) {
-    const existingIdx = state.leaderboardData.findIndex(item => 
-      item.nama.toLowerCase() === state.user.nama.toLowerCase() &&
+    const existingIdx = state.leaderboardData.findIndex(item =>
       item.kelas === state.user.kelas &&
-      item.mapelId === mapelId
+      item.mapelId === mapelId &&
+      ((item.ownerId && item.ownerId === state.user.id) || item.nama.toLowerCase() === state.user.nama.toLowerCase())
     );
 
+    const wk = currentWeekKey();
     if (existingIdx >= 0) {
+      const e = state.leaderboardData[existingIdx];
+      e.weekPoin = (e.week === wk ? (e.weekPoin || 0) : 0) + (addedPoin || 0);
+      e.week = wk;
       state.leaderboardData[existingIdx].totalPoin += (addedPoin || 0);
+      state.leaderboardData[existingIdx].nama = state.user.nama;
+      state.leaderboardData[existingIdx].ownerId = state.user.id;
       state.leaderboardData[existingIdx].streak = state.user.streak || 1;
       state.leaderboardData[existingIdx].avatar = state.user.avatar;
       state.leaderboardData[existingIdx].sekolah = state.user.sekolah || 'SD Merdeka';
     } else {
       state.leaderboardData.push({
         id: 'lb-u-' + Date.now().toString(36),
+        ownerId: state.user.id,
         nama: state.user.nama,
         avatar: state.user.avatar,
         kelas: state.user.kelas,
         sekolah: state.user.sekolah || 'SD Merdeka',
         mapelId: mapelId,
         mapelNama: mapelNama || 'Mata Pelajaran',
-        totalPoin: addedPoin || 10,
-        streak: state.user.streak || 1
+        totalPoin: addedPoin || 0,
+        weekPoin: addedPoin || 0,
+        week: wk,
+        streak: state.user.streak || 0
       });
     }
   } else {
     state.leaderboardData.forEach(item => {
-      if (item.nama.toLowerCase() === state.user.nama.toLowerCase()) {
+      const mine = (item.ownerId && item.ownerId === state.user.id) || item.nama.toLowerCase() === state.user.nama.toLowerCase();
+      if (mine) {
+        item.nama = state.user.nama; // ikut berganti bila pemain mengubah namanya
         item.avatar = state.user.avatar;
         item.kelas = state.user.kelas;
         item.streak = state.user.streak;
@@ -675,6 +630,7 @@ function applyUserRole(role) {
 
 function finalizeRoleSwitch(role, showToastMsg = true) {
   state.currentRole = role;
+  document.body.classList.toggle('is-teacher', role === 'teacher');
   try {
     localStorage.setItem(APP_STORAGE_KEYS.ROLE, role);
   } catch (e) {}
@@ -699,10 +655,10 @@ function finalizeRoleSwitch(role, showToastMsg = true) {
   if (role === 'teacher') {
     if (badgeIcon) badgeIcon.textContent = '👨‍🏫';
     if (badgeText) badgeText.textContent = 'Mode Guru';
-    if (settingsRoleLabel) settingsRoleLabel.textContent = '👨‍🏫 Mode Guru (Pendidik)';
+    if (settingsRoleLabel) settingsRoleLabel.textContent = '👨‍🏫 Guru';
     if (navTeacherBtn) {
       navTeacherBtn.style.display = 'inline-flex';
-      navTeacherBtn.textContent = '📚 Studio Guru';
+      navTeacherBtn.innerHTML = '<span class="nav-ico" aria-hidden="true">📚</span> Studio Guru';
       navTeacherBtn.title = 'Buka Studio Guru';
     }
     if (mobTeacherBtn) {
@@ -722,12 +678,12 @@ function finalizeRoleSwitch(role, showToastMsg = true) {
     }
 
     if (showToastMsg) {
-      showToast('👨‍🏫 Mode Guru Aktif. Arena bermain kuis dikunci untuk menjaga integritas data siswa.');
+      showToast('👨‍🏫 Mode Guru aktif. Ketuk pelajaran untuk melihat soal & kunci jawaban.');
     }
   } else {
     if (badgeIcon) badgeIcon.textContent = '🎒';
     if (badgeText) badgeText.textContent = 'Mode Anak';
-    if (settingsRoleLabel) settingsRoleLabel.textContent = '🎒 Mode Siswa (Anak)';
+    if (settingsRoleLabel) settingsRoleLabel.textContent = '🎒 Siswa';
 
     // In Student Mode: Completely HIDE Teacher Mode from dashboard & navigation
     if (navTeacherBtn) {
@@ -740,13 +696,16 @@ function finalizeRoleSwitch(role, showToastMsg = true) {
     if (greetingEl) greetingEl.textContent = `Halo, ${state.user ? state.user.nama : 'Bintang Pelajar'}! 👋`;
 
     if (showToastMsg) {
-      showToast('🎒 Mode Siswa Aktif. Selamat belajar dan bermain kuis!');
+      showToast('🎒 Selamat belajar dan bermain kuis!');
+      if (typeof maybeStartOnboarding === 'function') maybeStartOnboarding();
     }
   }
 
-  // Refresh topic cards and grid so buttons reflect the mode (Play vs Preview)
+  // Refresh kartu kelas, mapel, dan tombol (Main vs Pratinjau) sesuai peran
+  renderFaseAndGradeCards();
   renderSubjectsGrid();
   updateDashboardStats();
+  if (typeof renderGameCards === 'function') renderGameCards();
 }
 
 function handleTeacherNavClick() {
@@ -840,7 +799,14 @@ function openTeacherPreviewModal(quizId) {
     }
   }
 
+  if (typeof renderTeacherShareTools === 'function') renderTeacherShareTools();
   if (modal) modal.classList.add('show');
+}
+
+function setLeaderboardPeriod(period) {
+  state.lbPeriod = period === 'all' ? 'all' : 'week';
+  playTone('click');
+  renderLeaderboardView();
 }
 
 function openTeacherEditForCurrentPackage() {
@@ -900,8 +866,11 @@ function switchPage(pageId) {
 
   // Page specific hooks
   if (pageId === 'view-dashboard') {
+    renderFaseAndGradeCards();
     renderSubjectsGrid();
     updateDashboardStats();
+    renderBadgesShowcase();
+    renderGameCards();
   } else if (pageId === 'view-leaderboard') {
     updateLeaderboardMapelOptions();
     renderLeaderboardView();
@@ -949,7 +918,8 @@ function renderProfileHeader() {
   if (avatarMini) avatarMini.textContent = av.emoji;
   if (nameMini) nameMini.textContent = state.user.nama || 'Pemain Baru';
   if (xpMini) xpMini.textContent = `⭐ ${state.user.totalPoin} Poin`;
-  if (streakTag) streakTag.textContent = `🔥 ${state.user.streak} Hari`;
+  if (streakTag) streakTag.textContent = typeof streakLabel === 'function' ? streakLabel() : `🔥 ${state.user.streak || 0} hari`;
+  if (avatarMini && typeof applyAvatarDecor === 'function') applyAvatarDecor(avatarMini, state.user.level || 1);
   if (schoolTag) schoolTag.textContent = `🏫 ${state.user.sekolah || 'SD Merdeka'}`;
 
   const heroGreeting = document.getElementById('hero-greeting-name');
@@ -962,15 +932,15 @@ function renderProfileHeader() {
 // 6. PROFILE, PROGRESS & LEVEL LADDER
 // ==========================================================================
 const LEVEL_TIERS = [
-  { level: 1, title: 'Level 1: Pemula 🌱', minXp: 0, maxXp: 200, reward: 'Avatar Hewan Ceria' },
-  { level: 2, title: 'Level 2: Penjelajah 🚀', minXp: 200, maxXp: 500, reward: 'Lencana Penjelajah Tangguh' },
+  { level: 1, title: 'Level 1: Pemula 🌱', minXp: 0, maxXp: 200, reward: '8 Avatar Hewan Ceria' },
+  { level: 2, title: 'Level 2: Penjelajah 🚀', minXp: 200, maxXp: 500, reward: 'Bingkai Avatar Perunggu 🥉' },
   { level: 3, title: 'Level 3: Hebat Mantap 🌟', minXp: 500, maxXp: 1000, reward: 'Avatar Rubah Cerdas 🦊 & Burung Hantu 🦉' },
-  { level: 4, title: 'Level 4: Juara Belajar 🏆', minXp: 1000, maxXp: 1500, reward: 'Lencana Bintang Juara Belajar' },
-  { level: 5, title: 'Level 5: Satria Pelajar 🏅', minXp: 1500, maxXp: 2000, reward: 'Avatar Singa Emas 🦁, Elang Perkasa 🦅 & Tiket Ujian Kenaikan Kelas 🎓' },
-  { level: 6, title: 'Level 6: Pakar Ilmu 💡', minXp: 2000, maxXp: 2500, reward: 'Gelar Cendekiawan Cilik' },
-  { level: 7, title: 'Level 7: Master Cerdas 👑', minXp: 2500, maxXp: 3000, reward: 'Mahkota Kehormatan Master' },
+  { level: 4, title: 'Level 4: Juara Belajar 🏆', minXp: 1000, maxXp: 1500, reward: 'Bingkai Avatar Perak 🥈' },
+  { level: 5, title: 'Level 5: Satria Pelajar 🏅', minXp: 1500, maxXp: 2000, reward: 'Avatar Singa Emas 🦁 & Elang Perkasa 🦅' },
+  { level: 6, title: 'Level 6: Pakar Ilmu 💡', minXp: 2000, maxXp: 2500, reward: 'Bingkai Avatar Emas 🥇' },
+  { level: 7, title: 'Level 7: Master Cerdas 👑', minXp: 2500, maxXp: 3000, reward: 'Mahkota 👑 di Avatarmu' },
   { level: 8, title: 'Level 8: Pujangga Unggul 💎', minXp: 3000, maxXp: 4000, reward: 'Avatar Harimau 🐯 & Lumba-Lumba 🐬' },
-  { level: 9, title: 'Level 9: Bintang Prestasi 🪐', minXp: 4000, maxXp: 5000, reward: 'Bintang Galaksi Prestasi' },
+  { level: 9, title: 'Level 9: Bintang Prestasi 🪐', minXp: 4000, maxXp: 5000, reward: 'Bingkai Avatar Galaksi 🌌' },
   { level: 10, title: 'Level 10: Mahaguru Cilik 🥇', minXp: 5000, maxXp: 99999, reward: 'Avatar Legendaris Naga Mahaguru 🐉' }
 ];
 
@@ -998,7 +968,7 @@ function updateDashboardStats() {
   if (statQuizEl) statQuizEl.textContent = countQuizzes;
   if (statPoinEl) statPoinEl.textContent = state.user.totalPoin || 0;
   if (statAvgEl) statAvgEl.textContent = countQuizzes > 0 ? `${avgScore}` : '-';
-  if (statBadgeEl) statBadgeEl.textContent = `${state.user.badgesEarned ? state.user.badgesEarned.length : 1} Lencana`;
+  if (statBadgeEl) statBadgeEl.textContent = `${state.user.badgesEarned ? state.user.badgesEarned.length : 0}`;
 
   // Calculate Level based on points (10 Progression Tiers)
   const pts = state.user.totalPoin || 0;
@@ -1020,6 +990,7 @@ function updateDashboardStats() {
   const xpNextTitle = document.getElementById('xp-next-level-title');
 
   if (xpCurrentTitle) xpCurrentTitle.textContent = currentTier.title;
+  const xpBarEl = document.querySelector('#hero-xp-widget .level-progress-bar-bg');
 
   if (nextTier) {
     const range = nextTier.minXp - currentTier.minXp;
@@ -1029,8 +1000,9 @@ function updateDashboardStats() {
 
     if (xpPointsRatio) xpPointsRatio.textContent = `${pts} / ${nextTier.minXp} XP`;
     if (xpProgressFill) xpProgressFill.style.width = `${pct}%`;
-    if (xpRemainingText) xpRemainingText.textContent = `Sisa ${remaining} XP lagi menuju Level ${nextTier.level}`;
-    if (xpNextTitle) xpNextTitle.textContent = `Target: ${nextTier.title}`;
+    if (xpBarEl) xpBarEl.setAttribute('aria-valuenow', String(pct));
+    if (xpRemainingText) xpRemainingText.textContent = `${remaining} XP lagi ke Level ${nextTier.level}`;
+    if (xpNextTitle) xpNextTitle.textContent = `Berikutnya: ${nextTier.title.replace(/^Level \d+:\s*/, '')}`;
   } else {
     if (xpPointsRatio) xpPointsRatio.textContent = `${pts} XP (Maksimal)`;
     if (xpProgressFill) xpProgressFill.style.width = `100%`;
@@ -1115,17 +1087,21 @@ function openProfileModal(isForced = false) {
     const btn = document.createElement('button');
     btn.type = 'button';
     const req = av.reqLevel || 1;
-    const isLocked = userLevel < req;
+    const reqBadges = av.reqBadges || 0;
+    const myBadges = typeof badgeCount === 'function' ? badgeCount() : 0;
+    const isLocked = userLevel < req || myBadges < reqBadges;
 
     btn.className = `avatar-opt-btn ${state.user && state.user.avatar === av.id ? 'selected' : ''} ${isLocked ? 'locked' : ''}`;
     if (isLocked) {
-      btn.setAttribute('data-req-title', `Lvl ${req}`);
+      btn.setAttribute('data-req-title', reqBadges ? `${reqBadges} 🎖️` : `Lvl ${req}`);
     }
 
     btn.innerHTML = `<span class="emoji">${av.emoji}</span><span class="name">${av.name}</span>`;
     btn.onclick = () => {
       if (isLocked) {
-        showToast(`🔒 Avatar ${av.name} terbuka saat kamu mencapai Level ${req}!`);
+        showToast(reqBadges
+          ? `🔒 Avatar ${av.name} terbuka setelah kamu punya ${reqBadges} lencana (sekarang ${myBadges}).`
+          : `🔒 Avatar ${av.name} terbuka saat kamu mencapai Level ${req}!`);
         playTone('wrong');
         return;
       }
@@ -1189,93 +1165,110 @@ function updateFaseByKelas(grade) {
   }
 }
 
+function isGradeLockedFor(grade) {
+  // Guru boleh melihat semua kelas; siswa terkunci di kelasnya sendiri
+  if (state.currentRole === 'teacher') return false;
+  const userGrade = (state.user && state.user.kelas) ? state.user.kelas : 1;
+  return Boolean(state.user && state.user.kelasLocked && grade !== userGrade);
+}
+
+function selectGrade(grade) {
+  if (isGradeLockedFor(grade)) {
+    openLockedClassModal(grade);
+    return;
+  }
+  state.selectedKelas = grade;
+  updateFaseByKelas(grade);
+  renderFaseAndGradeCards();
+  renderSubjectsGrid();
+  playTone('click');
+  const subjTitle = document.getElementById('active-grade-label');
+  if (subjTitle && state.currentRole === 'teacher') {
+    subjTitle.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
 function setupClassSelection() {
-  // Phase cards click
+  // Kartu dunia (fase): ketuk kartu = pilih kelas pertama di dunia itu
   document.querySelectorAll('.fase-card').forEach(card => {
     card.addEventListener('click', () => {
       const faseKey = card.dataset.fase;
-      const userGrade = (state.user && state.user.kelas) ? state.user.kelas : state.selectedKelas;
+      const firstGrade = faseKey === 'faseA' ? 1 : (faseKey === 'faseB' ? 3 : 5);
+      const userGrade = (state.user && state.user.kelas) ? state.user.kelas : 1;
       const userFase = userGrade <= 2 ? 'faseA' : (userGrade <= 4 ? 'faseB' : 'faseC');
-
-      if (state.user && state.user.kelasLocked && faseKey !== userFase) {
-        const targetSampleGrade = faseKey === 'faseA' ? 1 : (faseKey === 'faseB' ? 3 : 5);
-        openLockedClassModal(targetSampleGrade);
-        return;
-      }
-
-      state.activeFase = faseKey;
-      state.selectedKelas = userGrade;
-
-      renderFaseAndGradeCards();
-      renderSubjectsGrid();
-      playTone('click');
+      // Siswa yang mengetuk dunianya sendiri tetap di kelasnya
+      const target = (state.currentRole !== 'teacher' && faseKey === userFase) ? userGrade : firstGrade;
+      selectGrade(target);
     });
   });
 
-  // Grade chips click
+  // Tombol kelas di dalam kartu dunia
   document.querySelectorAll('.class-chip-btn').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const grade = parseInt(chip.dataset.grade, 10);
-      const userGrade = (state.user && state.user.kelas) ? state.user.kelas : 1;
-
-      if (state.user && state.user.kelasLocked && grade !== userGrade) {
-        openLockedClassModal(grade);
-        return;
-      }
-
-      state.selectedKelas = grade;
-      updateFaseByKelas(grade);
-
-      renderFaseAndGradeCards();
-      renderSubjectsGrid();
-      playTone('click');
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation(); // jangan ikut memicu klik kartu dunia
+      selectGrade(parseInt(chip.dataset.grade, 10));
     });
   });
 }
 
 function renderFaseAndGradeCards() {
   const userGrade = (state.user && state.user.kelas) ? state.user.kelas : state.selectedKelas;
+  const userFase = userGrade <= 2 ? 'faseA' : (userGrade <= 4 ? 'faseB' : 'faseC');
+  const isTeacher = state.currentRole === 'teacher';
 
-  // Highlight active fase
+  // Siswa selalu bermain di kelasnya sendiri
+  if (!isTeacher && state.user && state.user.kelasLocked && state.selectedKelas !== userGrade) {
+    state.selectedKelas = userGrade;
+    updateFaseByKelas(userGrade);
+  }
+
+  // Tandai dunia yang aktif, dunia tempat siswa berada, dan dunia yang masih terkunci
   document.querySelectorAll('.fase-card').forEach(card => {
-    if (card.dataset.fase === state.activeFase) {
-      card.classList.add('selected');
-    } else {
-      card.classList.remove('selected');
-    }
+    const fase = card.dataset.fase;
+    card.classList.toggle('selected', fase === state.activeFase);
+    card.classList.toggle('is-current', !isTeacher && fase === userFase);
+    card.classList.toggle('is-locked-world', !isTeacher && Boolean(state.user && state.user.kelasLocked) && fase !== userFase);
   });
 
-  // Highlight active grade chip & lock chips for other grades
   document.querySelectorAll('.class-chip-btn').forEach(chip => {
     const grade = parseInt(chip.dataset.grade, 10);
-    if (grade === state.selectedKelas) {
-      chip.classList.add('active');
-    } else {
-      chip.classList.remove('active');
-    }
-
-    if (state.user && state.user.kelasLocked && grade !== userGrade) {
-      chip.classList.add('locked');
-      chip.title = `Kelas ${grade} Terkunci (Kamu terdaftar di Kelas ${userGrade})`;
-    } else {
-      chip.classList.remove('locked');
-      chip.title = `Kelas ${grade}`;
-    }
+    const locked = isGradeLockedFor(grade);
+    chip.classList.toggle('active', grade === state.selectedKelas);
+    chip.classList.toggle('locked', locked);
+    chip.setAttribute('aria-pressed', grade === state.selectedKelas ? 'true' : 'false');
+    chip.title = locked ? `Kelas ${grade} masih terkunci` : `Kelas ${grade}`;
+    chip.setAttribute('aria-label', locked ? `Kelas ${grade}, terkunci` : `Kelas ${grade}`);
   });
 
   const gradeHeaderLabel = document.getElementById('active-grade-label');
   if (gradeHeaderLabel) {
-    gradeHeaderLabel.textContent = `Mata Pelajaran Kelas ${state.selectedKelas} (${KURIKULUM_STRUCTURE[state.activeFase].nama})`;
+    gradeHeaderLabel.textContent = `📚 Pelajaran Kelas ${state.selectedKelas}`;
+  }
+  const subjSub = document.getElementById('subjects-subtitle');
+  if (subjSub) {
+    subjSub.textContent = isTeacher
+      ? 'Ketuk pelajaran untuk melihat soal, kunci jawaban, membuat link tugas, atau main di layar kelas.'
+      : `Ketuk pelajaran, pilih materi, lalu jawab ${sessionSizeFor({ kelas: state.selectedKelas }, 'reguler')} soal seru. Raih ⭐⭐⭐ di setiap materi!`;
   }
 
-  // Update locked class tag on dashboard hero
+  const promo = promotionStatus();
+  const mapSubtitle = document.getElementById('world-map-subtitle');
+  if (mapSubtitle) {
+    mapSubtitle.textContent = isTeacher
+      ? 'Mode Guru: ketuk kelas mana saja untuk melihat soal dan kunci jawabannya.'
+      : (userGrade >= 6
+        ? 'Kamu sudah di kelas tertinggi. Kumpulkan semua bintang di Gunung Jagoan! 🏔️'
+        : `Kamu di Kelas ${userGrade}. Kumpulkan ${promo.need} bintang ⭐ lalu lulus Ujian Naik Kelas untuk membuka Kelas ${userGrade + 1}!`);
+  }
+
+  // Label kelas di hero (dulu "Kelas 1 (Terkunci)" yang membingungkan)
   const lockedTag = document.getElementById('user-locked-class-tag');
   if (lockedTag) {
-    lockedTag.textContent = `🔒 Kelas ${userGrade} (Terkunci)`;
+    lockedTag.textContent = isTeacher ? `👀 Melihat Kelas ${state.selectedKelas}` : `🎒 Kelasku: Kelas ${userGrade}`;
   }
 
-  // Promotion Exam button & banner visibility (Level >= 5 and grade < 6)
-  const isEligiblePromotion = (state.user && (state.user.level || 1) >= 5 && userGrade < 6);
+  // Ujian Naik Kelas terbuka bila bintang di kelas ini sudah cukup (bukan lagi Level 5)
+  const isEligiblePromotion = (!isTeacher && state.user && promo.ready);
   const btnHeroPromotion = document.getElementById('btn-hero-promotion');
   const bannerPromotion = document.getElementById('promotion-exam-banner');
   const promoTitle = document.getElementById('promotion-banner-title');
@@ -1288,54 +1281,139 @@ function renderFaseAndGradeCards() {
     if (promoTitle) {
       promoTitle.textContent = `Siap Naik ke Kelas ${userGrade + 1}? 🎓`;
     }
+    const promoDesc = document.getElementById('promotion-banner-desc');
+    if (promoDesc) {
+      promoDesc.innerHTML = promo.triedToday
+        ? 'Kamu sudah ikut ujian hari ini. Coba lagi <strong>besok</strong> ya, sambil latihan materi yang bintangnya masih sedikit!'
+        : `Kamu sudah punya <strong>${promo.have} bintang</strong>! Ikuti Ujian Naik Kelas dan raih nilai minimal <strong>${GAME_RULES.EXAM_PASS}</strong>.`;
+    }
   }
 
   // Golden Quiz Challenge banner visibility (quizStreakCount >= 3)
   const bannerGolden = document.getElementById('golden-challenge-banner');
   if (bannerGolden) {
-    bannerGolden.style.display = (state.user && (state.user.quizStreakCount || 0) >= 3) ? 'flex' : 'none';
+    bannerGolden.style.display = (!isTeacher && state.user && (state.user.quizStreakCount || 0) >= 3) ? 'flex' : 'none';
   }
+
+  updateHeroRecommendation();
+  renderHeroStars();
 }
 
 // ==========================================================================
 // 8. SUBJECTS & TOPICS CATALOG
 // ==========================================================================
+function getBestScoreFor(quizPkg, results) {
+  const list = (results || getUserResultsHistory()).filter(r =>
+    (r.quizPackageId && r.quizPackageId === quizPkg.id) || r.materiJudul === quizPkg.judulMateri);
+  return list.length ? Math.max(...list.map(r => r.skor || 0)) : null;
+}
+
 function renderSubjectsGrid() {
   const container = document.getElementById('subjects-container');
   if (!container) return;
 
   const currentFaseObj = KURIKULUM_STRUCTURE[state.activeFase];
   const mapelList = currentFaseObj.mapel;
+  const results = getUserResultsHistory();
+  const isTeacher = state.currentRole === 'teacher';
 
   container.innerHTML = '';
   mapelList.forEach(mapel => {
-    const card = document.createElement('div');
+    const card = document.createElement('button');
+    card.type = 'button';
     card.className = 'subject-card';
     card.onclick = () => openTopicListModal(mapel);
 
-    // Count available quizzes for this subject and grade
-    const available = state.allQuizzes.filter(q => q.kelas === state.selectedKelas && q.mapelId === mapel.id).length;
+    // Hitung materi yang tersedia & yang sudah pernah dimainkan
+    const pkgs = state.allQuizzes.filter(q => q.kelas === state.selectedKelas && q.mapelId === mapel.id);
+    const available = pkgs.length;
+    const st = subjectStarStatus(state.selectedKelas, mapel.id);
+
+    let countText = available > 0 ? `${available} materi` : 'Latihan umum';
+    if (!isTeacher && st.max > 0 && st.have > 0) countText = `⭐ ${st.have}/${st.max} bintang`;
+    card.setAttribute('aria-label', `${mapel.nama}, ${countText}`);
 
     card.innerHTML = `
-      <div class="subject-icon-box" style="background: ${mapel.warna}18; color: ${mapel.warna}">
+      <span class="subject-icon-box" style="background: ${mapel.warna}18; color: ${mapel.warna}" aria-hidden="true">
         ${mapel.icon}
-      </div>
-      <div class="subject-name">${mapel.nama}</div>
-      <div class="subject-count">${available > 0 ? `${available} Materi Siap` : 'Tersedia Latihan'}</div>
+      </span>
+      <span class="subject-name">${mapel.nama}</span>
+      <span class="subject-count${!isTeacher && st.have > 0 ? ' is-progress' : ''}">${countText}</span>
+      ${!isTeacher && st.max > 0 && st.have === st.max ? '<span class="subject-done-badge" aria-hidden="true">👑</span>' : ''}
+      ${!isTeacher && st.max > 0 ? `<span class="subject-star-bar" aria-hidden="true"><span style="width:${Math.round((st.have / st.max) * 100)}%"></span></span>` : ''}
     `;
     container.appendChild(card);
   });
 }
 
+/** Kuis yang disarankan: materi yang belum pernah dimainkan, lalu yang nilainya paling rendah. */
+function getRecommendedQuiz() {
+  const grade = state.selectedKelas || 1;
+  const fase = KURIKULUM_STRUCTURE[state.activeFase] || KURIKULUM_STRUCTURE.faseA;
+  const mapelOrder = fase.mapel.map(m => m.id);
+  const results = getUserResultsHistory();
+  const pkgs = state.allQuizzes
+    .filter(q => q.kelas === grade && Array.isArray(q.soal) && q.soal.length > 0 && mapelOrder.includes(q.mapelId))
+    .map(pkg => ({ pkg, best: getBestScoreFor(pkg, results) }));
+  if (pkgs.length === 0) return null;
+
+  // Utamakan Matematika & Bahasa Indonesia untuk pemain baru, lalu urutan mapel
+  const priority = id => (id === 'matematika' ? 0 : (id === 'bindonesia' ? 1 : 2 + mapelOrder.indexOf(id)));
+  const unplayed = pkgs.filter(x => x.best === null)
+    .sort((a, b) => priority(a.pkg.mapelId) - priority(b.pkg.mapelId));
+  if (unplayed.length) return unplayed[0].pkg;
+  return pkgs.sort((a, b) => a.best - b.best)[0].pkg;
+}
+
+function updateHeroRecommendation() {
+  const hint = document.getElementById('hero-recommend-hint');
+  const btn = document.getElementById('btn-hero-play');
+  if (!hint || !btn) return;
+  if (state.currentRole === 'teacher') {
+    btn.style.display = 'none';
+    hint.style.display = 'none';
+    return;
+  }
+  btn.style.display = '';
+  hint.style.display = '';
+  const rec = getRecommendedQuiz();
+  state.recommendedQuizId = rec ? rec.id : null;
+  hint.textContent = rec ? `${rec.mapelNama} · ${rec.judulMateri}` : 'Pilih pelajaran di bawah';
+  btn.title = rec ? `Mainkan: ${rec.mapelNama} — ${rec.judulMateri}` : 'Pilih pelajaran';
+}
+
 function startQuickQuiz() {
   if (state.currentRole === 'teacher') {
-    showToast('Mode Guru Aktif: Kuis cepat khusus untuk akun siswa.');
+    showToast('Mode Guru: kuis hanya untuk siswa.');
     return;
   }
   playTone('click');
+  const rec = state.recommendedQuizId
+    ? state.allQuizzes.find(q => q.id === state.recommendedQuizId)
+    : getRecommendedQuiz();
+  if (rec) {
+    startQuizSession(rec.id);
+    return;
+  }
+  // Cadangan: buka daftar materi Matematika
   const currentFaseObj = KURIKULUM_STRUCTURE[state.activeFase] || KURIKULUM_STRUCTURE.faseA;
   const targetMapel = currentFaseObj.mapel.find(m => m.id === 'matematika') || currentFaseObj.mapel[0];
   openTopicListModal(targetMapel);
+}
+
+function retryCurrentQuiz() {
+  const res = state.currentReviewResult;
+  const id = res ? (res.quizPackageId || res.id) : '';
+  // Kuis khusus (ujian / golden) tidak diulang dari sini
+  if (res && (res.jenis === 'ujian' || res.jenis === 'golden')) {
+    switchPage('view-dashboard');
+    return;
+  }
+  if (res && res.jenis === 'ulang') {
+    startReviewSession();
+    return;
+  }
+  startQuizSession(id);
 }
 
 function openTopicListModal(mapel) {
@@ -1370,22 +1448,23 @@ function openTopicListModal(mapel) {
     const item = document.createElement('div');
     item.className = 'topic-card';
 
-    // Find best past score for active user
-    const pastResults = getUserResultsHistory().filter(r => r.materiJudul === quizPkg.judulMateri);
-    const bestScore = pastResults.length > 0 ? Math.max(...pastResults.map(r => r.skor)) : null;
+    // Nilai terbaik & bintang pemain untuk materi ini
+    const bestScore = getBestScoreFor(quizPkg);
+    const stars = getStars(quizPkg.id);
 
     item.innerHTML = `
       <div class="topic-info">
+        ${state.currentRole === 'teacher' ? '' : `<div class="topic-stars" aria-label="${stars} dari 3 bintang">${starIcons(stars)}</div>`}
         <h4>${quizPkg.judulMateri}</h4>
         <p>${quizPkg.deskripsi}</p>
         <div class="topic-meta">
-          <span class="topic-badge-pill" style="background: #E0E7FF; color: #4338CA;">Bank ${quizPkg.soal ? quizPkg.soal.length : 10} Soal • 10 soal acak tiap main</span>
-          ${bestScore !== null ? `<span class="topic-badge-pill" style="background: #D1FAE5; color: #065F46;">Skor Terbaik: ${bestScore} ⭐</span>` : '<span class="topic-badge-pill" style="background: #FEF3C7; color: #92400E;">Belum Dikerjakan</span>'}
+          <span class="topic-badge-pill topic-pill-info">${state.currentRole === 'teacher' ? `${quizPkg.soal ? quizPkg.soal.length : 10} soal di bank` : `${sessionSizeFor(quizPkg, 'reguler')} soal • beda tiap main`}</span>
+          ${bestScore !== null ? `<span class="topic-badge-pill topic-pill-done">Nilai terbaik: ${bestScore} ⭐</span>` : '<span class="topic-badge-pill topic-pill-new">Belum dimainkan</span>'}
         </div>
       </div>
       ${state.currentRole === 'teacher'
-        ? `<button class="btn-play-topic" style="background: var(--secondary); color: white;" onclick="openTeacherPreviewModal('${quizPkg.id}')">👁️ Pratinjau Soal & Kunci</button>`
-        : `<button class="btn-play-topic" onclick="startQuizSession('${quizPkg.id}')">Main Kuis 🎮</button>`
+        ? `<button type="button" class="btn-play-topic" style="background: var(--secondary); color: white;" onclick="openTeacherPreviewModal('${quizPkg.id}')">👁️ Lihat Soal &amp; Kunci</button>`
+        : `<button type="button" class="btn-play-topic" onclick="startQuizSession('${quizPkg.id}')">${bestScore !== null ? 'Main Lagi 🔄' : 'Main 🎮'}</button>`
       }
     `;
     listContainer.appendChild(item);
@@ -1550,7 +1629,11 @@ function sampleQuizQuestions(quizPkg, targetCount = 10) {
   let chosen;
   let nextSeenIds;
   if (unseen.length >= count) {
-    chosen = unseen.slice(0, count);
+    // Pilih sesuai kemampuan: banyak bintang → lebih banyak soal sedang/tantangan
+    const starsNow = typeof getStars === 'function' ? getStars(quizId) : 1;
+    chosen = typeof weightedPick === 'function'
+      ? weightedPick(unseen, count, q => difficultyWeight(q, starsNow))
+      : unseen.slice(0, count);
     nextSeenIds = [...seenIds, ...chosen.map(q => q.id)];
   } else {
     // Sisa soal baru kurang dari 10: habiskan sisanya, tambah soal lama secara acak, lalu mulai putaran baru
@@ -1567,14 +1650,16 @@ function shuffleQuizQuestions(questions) {
   return [...questions];
 }
 
-function startQuizSession(quizId) {
+function startQuizSession(quizIdOrPkg, opts = {}) {
+  const passedPkg = (quizIdOrPkg && typeof quizIdOrPkg === 'object') ? quizIdOrPkg : null;
+  const quizId = passedPkg ? passedPkg.id : quizIdOrPkg;
   if (state.currentRole === 'teacher') {
     showToast('👨‍🏫 Mode Guru Aktif: Anda tidak dapat bermain kuis siswa. Menampilkan pratinjau soal...');
-    openTeacherPreviewModal(quizId);
+    if (!passedPkg) openTeacherPreviewModal(quizId);
     return;
   }
 
-  let quizPkg = state.allQuizzes.find(q => q.id === quizId);
+  let quizPkg = passedPkg || state.allQuizzes.find(q => q.id === quizId);
 
   // If not found directly, check if quizId comes from review result
   if (!quizPkg && state.currentReviewResult) {
@@ -1622,17 +1707,22 @@ function startQuizSession(quizId) {
     state.allQuizzes.push(quizPkg);
   }
 
-  // Create session package with dynamically sampled & anti-duplicate shuffled questions
+  // Soal acak tanpa pengulangan, jumlah sesuai kelas, sebagian jadi soal ketik angka / benar-salah
+  const kind = opts.kind || 'reguler';
+  const size = sessionSizeFor(quizPkg, kind);
+  const sampled = kind === 'ulang'
+    ? quizPkg.soal.map(q => shuffleQuestionOptions(q))
+    : sampleQuizQuestions(quizPkg, size);
   const sessionPackage = {
     ...quizPkg,
-    soal: sampleQuizQuestions(quizPkg, 10)
+    soal: decorateQuestions(sampled, quizPkg, kind)
   };
 
   // Close topic modal if open
   const modalTopics = document.getElementById('modal-topics');
   if (modalTopics) modalTopics.classList.remove('show');
 
-  state.currentQuizSession = {
+  state.currentQuizSession = initGameSession({
     package: sessionPackage,
     currentIndex: 0,
     answers: [],
@@ -1641,7 +1731,7 @@ function startQuizSession(quizId) {
     timerSeconds: state.settings.timerMode === 'cepat' ? 20 : (state.settings.timerMode === 'tantangan' ? 45 : 0),
     timerInterval: null,
     answeredCurrent: false
-  };
+  }, kind, { taskId: opts.taskId || null, challenge: opts.challenge || null });
 
   switchPage('view-quiz-arena');
   renderCurrentQuestion();
@@ -1659,13 +1749,23 @@ function startQuizTimer() {
     clearInterval(sess.timerInterval);
   }
 
+  // Ronde perbaikan & Latihan Ulang: santai, tanpa jam
+  if (sess.phase === 'fix' || sess.kind === 'ulang') {
+    timerPill.className = 'timer-pill is-hidden';
+    timerPill.setAttribute('aria-hidden', 'true');
+    return;
+  }
+
   // Cek apakah sesi ini adalah kuis tantangan khusus (Golden Challenge = 30s, Promotion Exam = 45s)
   const isSpecialCountdown = Boolean(sess.isGoldenChallenge || sess.isPromotionExam);
 
   if (!isSpecialCountdown && state.settings.timerMode === 'santai') {
     // Mode Santai reguler counts UP (Stopwatch)
     sess.timerSeconds = 0;
-    timerPill.className = 'timer-pill';
+    // Anak Kelas 1–2 tidak perlu melihat jam berjalan (mengurangi rasa terburu-buru)
+    const hideClock = (sess.package && sess.package.kelas ? sess.package.kelas : state.selectedKelas) <= 2;
+    timerPill.className = hideClock ? 'timer-pill is-hidden' : 'timer-pill';
+    timerPill.setAttribute('aria-hidden', hideClock ? 'true' : 'false');
     timerPill.innerHTML = `⏱️ <span id="timer-val">00:00</span>`;
 
     sess.timerInterval = setInterval(() => {
@@ -1691,6 +1791,7 @@ function startQuizTimer() {
 
     sess.timerSeconds = totalDuration;
     timerPill.className = 'timer-pill';
+    timerPill.setAttribute('aria-hidden', 'false');
     timerPill.innerHTML = `⏳ <span id="timer-val">${totalDuration}s</span>`;
 
     sess.timerInterval = setInterval(() => {
@@ -1715,19 +1816,21 @@ function startQuizTimer() {
 }
 
 function handleTimeUp() {
-  if (state.currentQuizSession.answeredCurrent) return;
-  state.currentQuizSession.answeredCurrent = true;
+  const sess = state.currentQuizSession;
+  if (!sess || sess.answeredCurrent) return;
+  sess.answeredCurrent = true;
   playTone('wrong');
 
-  const sess = state.currentQuizSession;
   const q = sess.package.soal[sess.currentIndex];
 
   sess.answers.push({
     soalId: q.id,
     dipilih: -1,
     status: 'waktu-habis',
-    jawabanBenar: q.jawabanBenar
+    jawabanBenar: q.jawabanBenar,
+    tipe: q.tipe || 'pg'
   });
+  recordMistake(q, sess.package);
 
   // Show timeout feedback
   const feedbackBox = document.getElementById('quiz-feedback-box');
@@ -1738,7 +1841,7 @@ function handleTimeUp() {
   fbIcon.textContent = '⏰';
   fbTitle.textContent = 'Yah, waktunya habis!';
   fbTitle.style.color = '';
-  fbText.textContent = `Jawaban yang tepat adalah "${q.pilihan[q.jawabanBenar]}". ${q.pembahasan}`;
+  fbText.textContent = `Jawaban yang tepat adalah "${q.pilihan[q.jawabanBenar]}". ${q.pembahasan || ''}`;
   feedbackBox.classList.remove('is-correct', 'is-wrong');
   feedbackBox.classList.add('show', 'is-wrong');
 
@@ -1749,12 +1852,29 @@ function handleTimeUp() {
   document.querySelectorAll('.option-btn').forEach((b, idx) => {
     if (idx === q.jawabanBenar) b.classList.add('correct'); else b.classList.add('dimmed');
   });
+  document.querySelectorAll('.numpad-key, .tf-btn').forEach(b => { b.disabled = true; });
+  updateNextButtonLabel();
+  updateHintButton();
 
-  // Lembar umpan balik menempel di bawah layar; pastikan jawaban benar tetap terlihat
-  scrollCorrectOptionIntoView(q.jawabanBenar);
+  updateQuizProgress(true);
+  if (!q.tipe || q.tipe === 'pg') scrollCorrectOptionIntoView(q.jawabanBenar);
+  else scrollElementAboveSheet(document.querySelector('#quiz-options-grid .numpad-card, #quiz-options-grid .tf-card'));
 
   // Disable all options
   document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
+}
+
+/** Bar kemajuan dihitung dari soal yang SUDAH dijawab, bukan nomor soal. */
+function updateQuizProgress(answeredCurrent) {
+  const sess = state.currentQuizSession;
+  if (!sess) return;
+  const total = sess.mainCount || sess.package.soal.length;
+  const done = Math.min(total, sess.currentIndex + (answeredCurrent ? 1 : 0));
+  const pct = Math.round((done / total) * 100);
+  const progPctLabel = document.getElementById('quiz-progress-pct');
+  const progFill = document.getElementById('quiz-progress-fill');
+  if (progPctLabel) progPctLabel.textContent = sess.phase === 'fix' ? '💪' : `${pct}%`;
+  if (progFill) progFill.style.width = `${sess.phase === 'fix' ? 100 : pct}%`;
 }
 
 function renderCurrentQuestion() {
@@ -1763,58 +1883,80 @@ function renderCurrentQuestion() {
 
   sess.answeredCurrent = false;
   const q = sess.package.soal[sess.currentIndex];
-  const total = sess.package.soal.length;
+  const total = sess.mainCount || sess.package.soal.length;
   const qNum = sess.currentIndex + 1;
-  const progressPct = Math.round((qNum / total) * 100);
+  const tipe = q.tipe || 'pg';
 
   // Update progress headers
   const numLabel = document.getElementById('quiz-question-number');
-  const progPctLabel = document.getElementById('quiz-progress-pct');
-  const progFill = document.getElementById('quiz-progress-fill');
   const qMetaBadge = document.getElementById('question-badge-info');
+  const ptsLabel = document.getElementById('question-points-label');
 
-  if (numLabel) numLabel.textContent = `Soal ${qNum} dari ${total}`;
-  if (progPctLabel) progPctLabel.textContent = `${progressPct}%`;
-  if (progFill) progFill.style.width = `${progressPct}%`;
-  if (qMetaBadge) qMetaBadge.textContent = `${sess.package.mapelNama} • Tingkat ${(q.kesulitan || 'sedang').toUpperCase()}`;
+  if (numLabel) {
+    numLabel.textContent = sess.phase === 'fix'
+      ? `Perbaikan ${qNum - sess.mainCount} dari ${sess.package.soal.length - sess.mainCount}`
+      : `Soal ${qNum} dari ${total}`;
+  }
+  updateQuizProgress(false);
+  const tingkatLabel = { mudah: 'Mudah', sedang: 'Sedang', tantangan: 'Tantangan' }[q.kesulitan] || 'Sedang';
+  const tipeLabel = tipe === 'angka' ? ' • Ketik Angka' : (tipe === 'bs' ? ' • Benar/Salah' : '');
+  if (qMetaBadge) qMetaBadge.textContent = `${sess.package.mapelNama} • ${tingkatLabel}${tipeLabel}`;
+  if (ptsLabel) ptsLabel.textContent = sess.phase === 'fix' ? `+${GAME_RULES.FIX_XP} Poin` : '+10 Poin';
 
   renderQuizDots();
   updateComboBadge();
-  setBuddyMood('idle', pickRandom(BUDDY_LINES.idle));
+
+  // Teman belajar: petunjuk khusus di soal pertama kali main & jenis soal baru
+  let buddyLine = pickRandom(BUDDY_LINES.idle);
+  if (sess.phase === 'fix') buddyLine = 'Ayo coba lagi soal ini. Kamu pasti bisa sekarang! 💪';
+  else if (tipe === 'angka') buddyLine = 'Ketik jawabanmu pakai tombol angka, lalu tekan Jawab ✓';
+  else if (tipe === 'bs') buddyLine = 'Apakah jawaban itu benar? Pilih ✓ Benar atau ✗ Salah.';
+  else if (sess.firstEver && sess.currentIndex === 0) buddyLine = 'Halo! Baca soalnya, lalu ketuk jawaban yang menurutmu benar ya! 👆';
+  setBuddyMood('idle', buddyLine);
 
   // Question statement
   const qTextEl = document.getElementById('quiz-question-text');
   if (qTextEl) qTextEl.textContent = q.pertanyaan;
 
-  // Options cards
   const optionsGrid = document.getElementById('quiz-options-grid');
   optionsGrid.innerHTML = '';
+  optionsGrid.classList.remove('typed-mode');
+  optionsGrid._numpadPress = null;
 
-  const letters = ['A', 'B', 'C', 'D'];
-  q.pilihan.forEach((optText, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `option-btn opt-${idx}`;
-    btn.style.animationDelay = `${idx * 0.06}s`;
-    btn.innerHTML = `
-      <div class="option-letter">${letters[idx]}</div>
-      <div class="option-label">${optText}</div>
-    `;
-    btn.onclick = () => selectOptionAnswer(idx);
-    optionsGrid.appendChild(btn);
-  });
-
-  // Jawaban pendek ditampilkan 2 kolom seperti tombol game
-  const allShort = q.pilihan.every(t => String(t).length <= 16);
-  optionsGrid.classList.toggle('compact', allShort);
+  if (tipe === 'angka') {
+    renderNumberInput(q, optionsGrid);
+  } else if (tipe === 'bs') {
+    renderTrueFalse(q, optionsGrid);
+  } else {
+    const letters = ['A', 'B', 'C', 'D'];
+    q.pilihan.forEach((optText, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `option-btn opt-${idx}`;
+      btn.style.animationDelay = `${idx * 0.06}s`;
+      btn.innerHTML = `
+        <div class="option-letter">${letters[idx]}</div>
+        <div class="option-label">${optText}</div>
+      `;
+      btn.onclick = () => selectOptionAnswer(idx);
+      optionsGrid.appendChild(btn);
+    });
+    // Jawaban pendek ditampilkan 2 kolom seperti tombol game
+    const allShort = q.pilihan.every(t => String(t).length <= 16);
+    optionsGrid.classList.toggle('compact', allShort);
+  }
 
   // Reset feedback box
   const feedbackBox = document.getElementById('quiz-feedback-box');
   if (feedbackBox) feedbackBox.classList.remove('show');
+  updateHintButton();
 
-  // Auto-read question if TTS enabled and student is in Fase A (Kelas 1 or 2)
-  if (state.settings.tts && state.selectedKelas <= 2) {
-    setTimeout(() => speakText(q.pertanyaan), 400);
+  // Waktu mulai membaca (untuk aturan "terlalu cepat")
+  sess.qShownAt = Date.now();
+
+  // Kelas 1–2: soal DAN pilihan jawabannya dibacakan
+  if (state.settings.tts && (sess.package.kelas || state.selectedKelas) <= 2) {
+    setTimeout(() => speakQuestionWithOptions(q), 400);
   }
 }
 
@@ -1827,90 +1969,173 @@ function selectOptionAnswer(choiceIndex) {
   const sess = state.currentQuizSession;
   if (!sess || sess.answeredCurrent) return;
 
-  sess.answeredCurrent = true;
-  stopSpeech();
-
-  if (sess.timerInterval && (sess.isGoldenChallenge || sess.isPromotionExam || state.settings.timerMode !== 'santai')) {
-    clearInterval(sess.timerInterval);
-  }
-
   const q = sess.package.soal[sess.currentIndex];
   const isCorrect = choiceIndex === q.jawabanBenar;
+  const optionButtons = document.querySelectorAll('.option-btn');
 
-  // Record answer
-  sess.answers.push({
-    soalId: q.id,
-    dipilih: choiceIndex,
-    status: isCorrect ? 'benar' : 'salah',
-    jawabanBenar: q.jawabanBenar
-  });
-
-  if (isCorrect) {
-    sess.score += 10;
-    sess.combo = (sess.combo || 0) + 1;
-    sess.bestCombo = Math.max(sess.bestCombo || 0, sess.combo);
-    playTone('correct');
-    if (sess.combo >= 3) playTone('combo');
-  } else {
-    sess.combo = 0;
+  // Kelas 1–2: kesempatan kedua sebelum jawaban benar ditunjukkan
+  const canRetry = sess.secondChance && sess.phase === 'main' && !sess.triedOnce[sess.currentIndex] &&
+    q.pilihan.filter((_, i) => !optionButtons[i] || !optionButtons[i].disabled).length > 2;
+  if (!isCorrect && canRetry) {
+    sess.triedOnce[sess.currentIndex] = true;
+    const btn = optionButtons[choiceIndex];
+    if (btn) {
+      btn.classList.add('wrong', 'try-again');
+      btn.disabled = true;
+    }
+    stopSpeech();
     playTone('wrong');
+    setBuddyMood('sad', 'Hampir! Coba sekali lagi ya 💪');
+    if (state.settings.tts) setTimeout(() => speakText('Hampir! Coba sekali lagi.'), 300);
+    updateHintButton();
+    return;
   }
 
   // Highlight options
-  const optionButtons = document.querySelectorAll('.option-btn');
   optionButtons.forEach((btn, idx) => {
     btn.disabled = true;
+    btn.classList.remove('try-again');
     if (idx === q.jawabanBenar) {
       btn.classList.add('correct');
     } else if (idx === choiceIndex && !isCorrect) {
       btn.classList.add('wrong');
-    } else {
+    } else if (!btn.classList.contains('wrong')) {
       btn.classList.add('dimmed');
     }
   });
 
+  resolveAnswer(isCorrect, { dipilih: choiceIndex, anchor: optionButtons[choiceIndex] });
+}
+
+/**
+ * Bagian bersama untuk semua jenis soal (pilihan ganda, ketik angka, benar/salah):
+ * mencatat jawaban, poin, combo, Latihan Ulang, maskot, dan lembar pembahasan.
+ */
+function resolveAnswer(isCorrect, info = {}) {
+  const sess = state.currentQuizSession;
+  if (!sess) return;
+  sess.answeredCurrent = true;
+  stopSpeech();
+
+  // Jam berhenti saat pembahasan tampil agar anak bisa membaca dengan tenang
+  if (sess.timerInterval) {
+    clearInterval(sess.timerInterval);
+    sess.timerInterval = null;
+  }
+
+  const q = sess.package.soal[sess.currentIndex];
+  const ms = Date.now() - (sess.qShownAt || Date.now());
+  const tipe = q.tipe || 'pg';
+  let pts = 0;
+  let fastNote = false;
+
+  if (sess.phase === 'fix') {
+    sess.fixAnswers.push({ soalId: q.id, status: isCorrect ? 'benar' : 'salah' });
+    pts = isCorrect ? GAME_RULES.FIX_XP : 0;
+    if (isCorrect) playTone('correct'); else playTone('wrong');
+  } else {
+    const answer = {
+      soalId: q.id,
+      dipilih: typeof info.dipilih === 'number' ? info.dipilih : -1,
+      status: isCorrect ? 'benar' : 'salah',
+      jawabanBenar: q.jawabanBenar,
+      tipe,
+      ms
+    };
+    if (info.jawabanTeks) answer.jawabanTeks = info.jawabanTeks;
+    if (isCorrect && sess.triedOnce[sess.currentIndex]) answer.percobaan = 2;
+    if (isCorrect && q._hinted) answer.bantuan = true;
+    if (isCorrect && ms < GAME_RULES.FAST_MS && answer.percobaan !== 2) {
+      answer.cepat = true;
+      fastNote = true;
+    }
+    sess.answers.push(answer);
+    pts = !isCorrect || answer.cepat ? 0 : (answer.percobaan === 2 || answer.bantuan ? 5 : 10);
+
+    if (isCorrect) {
+      sess.score += pts;
+      sess.combo = (sess.combo || 0) + 1;
+      sess.bestCombo = Math.max(sess.bestCombo || 0, sess.combo);
+      playTone('correct');
+      if (sess.combo >= 3) playTone('combo');
+      recordCorrectForMistake(q.id);
+    } else {
+      sess.combo = 0;
+      playTone('wrong');
+      recordMistake(q, sess.package);
+    }
+  }
+
   // Reaksi visual untuk anak: bintang melayang, maskot bereaksi, jejak bintang
   renderQuizDots();
   updateComboBadge();
+  const anchor = info.anchor || document.querySelector('#quiz-options-grid .numpad-display, #quiz-options-grid .tf-btn.correct, .question-box');
   if (isCorrect) {
-    spawnFloatingReward(optionButtons[choiceIndex], sess.combo >= 3 ? `🔥 +10` : '⭐ +10');
-    setBuddyMood('happy', sess.combo >= 3
+    if (pts > 0) spawnFloatingReward(anchor, sess.combo >= 3 && sess.phase !== 'fix' ? `🔥 +${pts}` : `⭐ +${pts}`);
+    setBuddyMood('happy', sess.phase !== 'fix' && sess.combo >= 3
       ? `Wow, ${sess.combo}x benar berturut-turut! Kamu jagoan! 🔥`
       : pickRandom(BUDDY_LINES.correct));
-    if (sess.combo > 0 && sess.combo % 5 === 0) launchConfetti();
+    if (sess.combo > 0 && sess.combo % 5 === 0 && sess.phase !== 'fix') launchConfetti();
   } else {
     setBuddyMood('sad', pickRandom(BUDDY_LINES.wrong));
   }
+  praiseVoice(isCorrect);
 
-  // Show inline feedback drawer
+  // Lembar pembahasan
   const feedbackBox = document.getElementById('quiz-feedback-box');
   const fbIcon = document.getElementById('feedback-icon');
   const fbTitle = document.getElementById('feedback-title');
   const fbText = document.getElementById('feedback-text');
-  const nextBtn = document.getElementById('btn-next-question');
+  const correctText = q.pilihan[q.jawabanBenar];
 
   if (isCorrect) {
-    fbIcon.textContent = pickRandom(['🎉', '🌟', '🥳', '👏', '🏅']);
-    fbTitle.textContent = `${pickRandom(PRAISE_TITLES)} (+10 Poin)`;
-    fbTitle.style.color = '';
-    fbText.textContent = q.pembahasan;
+    fbIcon.textContent = fastNote ? '⚡' : pickRandom(['🎉', '🌟', '🥳', '👏', '🏅']);
+    fbTitle.textContent = fastNote ? 'Benar, tapi cepat sekali!' : `${pickRandom(PRAISE_TITLES)}${pts ? ` (+${pts} Poin)` : ''}`;
+    fbText.textContent = fastNote
+      ? `Lain kali baca soalnya dulu ya. Jawaban secepat ini tidak mendapat poin. ${q.pembahasan || ''}`
+      : (q.pembahasan || '');
   } else {
     fbIcon.textContent = '💡';
-    fbTitle.textContent = 'Hampir! Yuk lihat jawabannya';
-    fbTitle.style.color = '';
-    fbText.textContent = `Jawaban yang tepat: "${q.pilihan[q.jawabanBenar]}". ${q.pembahasan || ''}`;
+    fbTitle.textContent = 'Belum tepat, yuk lihat jawabannya';
+    if (tipe === 'bs' && q.kandidat === q.jawabanBenar) {
+      fbText.textContent = `Sebenarnya "${correctText}" itu BENAR. ${q.pembahasan || ''}`;
+    } else {
+      fbText.textContent = `Jawaban yang tepat: "${correctText}". ${q.pembahasan || ''}`;
+    }
   }
-
+  fbTitle.style.color = '';
   feedbackBox.classList.remove('is-correct', 'is-wrong');
   feedbackBox.classList.add('show', isCorrect ? 'is-correct' : 'is-wrong');
 
-  const isLastQuestion = sess.currentIndex + 1 >= sess.package.soal.length;
-  if (nextBtn) {
-    nextBtn.innerHTML = isLastQuestion ? 'Lihat Hasilku 🏆' : 'Lanjut ➡️';
-  }
+  updateNextButtonLabel();
+  updateHintButton();
+  updateQuizProgress(true);
 
-  // Lembar umpan balik menempel di bawah layar; pastikan jawaban benar tetap terlihat
-  scrollCorrectOptionIntoView(q.jawabanBenar);
+  // Pastikan jawaban benar DAN pilihanmu tetap terlihat di atas lembar pembahasan
+  if (tipe === 'pg') scrollCorrectOptionIntoView(q.jawabanBenar, typeof info.dipilih === 'number' ? info.dipilih : -1);
+  else scrollElementAboveSheet(document.querySelector('#quiz-options-grid .numpad-card, #quiz-options-grid .tf-card'));
+}
+
+function canRunFixRound(sess) {
+  return ['reguler', 'tugas', 'tantang', 'ulang'].includes(sess.kind);
+}
+
+function wrongMainQuestions(sess) {
+  const main = sess.package.soal.slice(0, sess.mainCount);
+  return main.filter(q => {
+    const a = sess.answers.find(x => x.soalId === q.id);
+    return !a || a.status !== 'benar';
+  });
+}
+
+function updateNextButtonLabel() {
+  const sess = state.currentQuizSession;
+  const nextBtn = document.getElementById('btn-next-question');
+  if (!sess || !nextBtn) return;
+  let last;
+  if (sess.phase === 'fix') last = sess.currentIndex + 1 >= sess.package.soal.length;
+  else last = sess.currentIndex + 1 >= sess.mainCount && !(canRunFixRound(sess) && wrongMainQuestions(sess).length);
+  nextBtn.innerHTML = last ? 'Lihat Hasilku 🏆' : 'Lanjut ➡️';
 }
 
 function nextQuestion() {
@@ -1918,15 +2143,74 @@ function nextQuestion() {
   const sess = state.currentQuizSession;
   if (!sess) return;
 
-  if (sess.currentIndex + 1 < sess.package.soal.length) {
-    sess.currentIndex++;
+  const goTo = (idx) => {
+    sess.currentIndex = idx;
     renderCurrentQuestion();
     startQuizTimer();
-    // Scroll lembut kembali ke atas untuk soal berikutnya
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  } else {
-    finishQuizSession();
+  };
+
+  if (sess.phase === 'fix') {
+    if (sess.currentIndex + 1 < sess.package.soal.length) goTo(sess.currentIndex + 1);
+    else finishQuizSession();
+    return;
   }
+
+  if (sess.currentIndex + 1 < sess.mainCount) {
+    goTo(sess.currentIndex + 1);
+    return;
+  }
+
+  // Selesai soal utama: tawarkan ronde perbaikan untuk soal yang belum tepat
+  const wrongs = canRunFixRound(sess) ? wrongMainQuestions(sess) : [];
+  if (wrongs.length) {
+    const fb = document.getElementById('quiz-feedback-box');
+    if (fb) fb.classList.remove('show');
+    const modal = document.getElementById('modal-fix-round');
+    const txt = document.getElementById('fix-round-text');
+    if (txt) txt.textContent = `Ada ${wrongs.length} soal yang tadi belum tepat. Yuk coba sekali lagi! Nilaimu tidak berubah, tapi kamu jadi makin ingat (+${GAME_RULES.FIX_XP} poin per soal).`;
+    if (modal) modal.classList.add('show');
+    return;
+  }
+  finishQuizSession();
+}
+
+function startFixRound() {
+  const sess = state.currentQuizSession;
+  const modal = document.getElementById('modal-fix-round');
+  if (modal) modal.classList.remove('show');
+  if (!sess) return;
+  const wrongs = wrongMainQuestions(sess);
+  if (!wrongs.length) { finishQuizSession(); return; }
+  sess.phase = 'fix';
+  const copies = wrongs.map(q => {
+    const base = { id: q.id, pertanyaan: q.pertanyaan, pilihan: q.pilihan, jawabanBenar: q.jawabanBenar, pembahasan: q.pembahasan, kesulitan: q.kesulitan };
+    return { ...shuffleQuestionOptions(base), tipe: 'pg' };
+  });
+  sess.package.soal = sess.package.soal.slice(0, sess.mainCount).concat(copies);
+  sess.currentIndex = sess.mainCount;
+  renderCurrentQuestion();
+  startQuizTimer();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function skipFixRound() {
+  const modal = document.getElementById('modal-fix-round');
+  if (modal) modal.classList.remove('show');
+  finishQuizSession();
+}
+
+function scrollElementAboveSheet(el) {
+  if (!el) return;
+  setTimeout(() => {
+    const sheet = document.getElementById('quiz-feedback-box');
+    const sheetH = sheet ? sheet.getBoundingClientRect().height : 0;
+    const r = el.getBoundingClientRect();
+    const visibleBottom = window.innerHeight - sheetH - 12;
+    if (r.bottom > visibleBottom) {
+      window.scrollBy({ top: Math.min(r.bottom - visibleBottom, Math.max(0, r.top - 12)), behavior: 'smooth' });
+    }
+  }, 380);
 }
 
 function confirmExitQuiz() {
@@ -2006,6 +2290,7 @@ function setBuddyMood(mood, message) {
 
   const avatarObj = getAvatarObject(state.user ? state.user.avatar : 'kucing');
   avatarEl.textContent = avatarObj ? avatarObj.emoji : '🐱';
+  if (typeof applyAvatarDecor === 'function') applyAvatarDecor(avatarEl, state.user ? state.user.level : 1);
   bubbleEl.textContent = message;
 
   wrap.classList.remove('mood-idle', 'mood-happy', 'mood-sad');
@@ -2018,7 +2303,7 @@ function renderQuizDots() {
   const sess = state.currentQuizSession;
   const wrap = document.getElementById('quiz-dots');
   if (!sess || !wrap) return;
-  const total = sess.package.soal.length;
+  const total = sess.mainCount || sess.package.soal.length;
   let html = '';
   for (let i = 0; i < total; i++) {
     const ans = sess.answers[i];
@@ -2026,7 +2311,8 @@ function renderQuizDots() {
     let icon = '';
     if (ans) {
       if (ans.status === 'benar') { cls += ' done-correct'; icon = '⭐'; }
-      else { cls += ' done-wrong'; icon = '☁️'; }
+      else if (ans.status === 'waktu-habis') { cls += ' done-wrong done-timeout'; icon = '⏰'; }
+      else { cls += ' done-wrong'; icon = '✗'; }
     } else if (i === sess.currentIndex) {
       cls += ' current';
       icon = `${i + 1}`;
@@ -2054,16 +2340,27 @@ function updateComboBadge() {
   }
 }
 
-function scrollCorrectOptionIntoView(correctIdx) {
+function scrollCorrectOptionIntoView(correctIdx, chosenIdx = -1) {
   setTimeout(() => {
-    const btn = document.querySelectorAll('.option-btn')[correctIdx];
+    const buttons = document.querySelectorAll('.option-btn');
+    const targets = [buttons[correctIdx], chosenIdx >= 0 ? buttons[chosenIdx] : null].filter(Boolean);
     const sheet = document.getElementById('quiz-feedback-box');
-    if (!btn) return;
-    const rect = btn.getBoundingClientRect();
+    if (targets.length === 0) return;
     const sheetH = sheet ? sheet.getBoundingClientRect().height : 0;
     const visibleBottom = window.innerHeight - sheetH - 12;
-    if (rect.bottom > visibleBottom || rect.top < 0) {
-      window.scrollBy({ top: rect.bottom - visibleBottom, behavior: 'smooth' });
+    const top = Math.min(...targets.map(b => b.getBoundingClientRect().top));
+    const bottom = Math.max(...targets.map(b => b.getBoundingClientRect().bottom));
+    if (bottom > visibleBottom) {
+      // Geser secukupnya agar kedua pilihan terlihat. Bila layar terlalu pendek,
+      // utamakan jawaban yang benar (itulah yang perlu dipelajari anak).
+      const correctRect = buttons[correctIdx] ? buttons[correctIdx].getBoundingClientRect() : null;
+      let delta = bottom - visibleBottom;
+      if (delta > top - 12 && correctRect) {
+        delta = Math.min(correctRect.bottom - visibleBottom, correctRect.top - 12);
+      }
+      if (delta > 0) window.scrollBy({ top: delta, behavior: 'smooth' });
+    } else if (top < 0) {
+      window.scrollBy({ top: top - 12, behavior: 'smooth' });
     }
   }, 380);
 }
@@ -2090,53 +2387,61 @@ function finishQuizSession() {
   if (sess.timerInterval) clearInterval(sess.timerInterval);
   stopSpeech();
 
-  const totalQuestions = sess.package.soal.length;
+  const kind = sess.kind || (sess.isGoldenChallenge ? 'golden' : (sess.isPromotionExam ? 'ujian' : 'reguler'));
+  const mainSoal = sess.package.soal.slice(0, sess.mainCount || sess.package.soal.length);
+  const totalQuestions = mainSoal.length;
   const correctCount = sess.answers.filter(a => a.status === 'benar').length;
   const wrongCount = totalQuestions - correctCount;
-  const finalScore = Math.round((correctCount / totalQuestions) * 100);
+  // Benar di percobaan kedua bernilai setengah
+  const weighted = sess.answers.reduce((acc, a) => acc + (a.status === 'benar' ? (a.percobaan === 2 ? 0.5 : 1) : 0), 0);
+  const finalScore = Math.round((weighted / totalQuestions) * 100);
   const durationSec = Math.round((Date.now() - sess.startTime) / 1000);
+  const regularLike = kind === 'reguler' || kind === 'tugas' || kind === 'tantang';
+  const realPkg = regularLike && isRealPackage(state.allQuizzes.find(q => q.id === sess.package.id));
 
-  // Golden Challenge & Promotion Exam handling:
-  let awardedScore = finalScore;
+  // Nilai terbaik SEBELUM kuis ini (untuk aturan main ulang)
+  const prevBest = regularLike ? getBestScoreFor(sess.package) : null;
+  const isNewPackage = regularLike && prevBest === null;
+  const xpInfo = computeQuizXP(sess, finalScore, prevBest);
 
-  if (sess.isGoldenChallenge) {
+  if (!state.user.badgesEarned) state.user.badgesEarned = [];
+  const badgesBefore = state.user.badgesEarned.length;
+
+  // Bintang materi
+  const stars = starsForScore(finalScore);
+  const starChange = realPkg ? setStars(sess.package.id, stars) : { before: 0, after: stars, gained: 0 };
+
+  // Golden Challenge & Ujian Naik Kelas
+  let examPassed = false;
+  if (kind === 'golden') {
     if (finalScore >= 80) {
-      awardedScore = finalScore * 2; // Double XP bonus!
-      showToast(`🔥 DOUBLE XP AKTIF! Kamu mendapatkan ${awardedScore} Poin XP! ⚡`);
-      if (!state.user.badgesEarned) state.user.badgesEarned = [];
-      if (!state.user.badgesEarned.includes('golden_challenge_win')) {
-        state.user.badgesEarned.push('golden_challenge_win');
-      }
+      showToast(`🔥 DOUBLE POIN! Kamu mendapat ${xpInfo.xp} poin! ⚡`);
+      if (!state.user.badgesEarned.includes('golden_challenge_win')) state.user.badgesEarned.push('golden_challenge_win');
     } else {
-      showToast(`Tantangan selesai! Skor: ${finalScore}. Coba lagi nanti untuk meraih Double XP!`);
+      showToast(`Tantangan selesai! Nilai ${finalScore}. Raih 80 di tantangan berikutnya untuk poin 2x lipat!`);
     }
-    state.user.quizStreakCount = 0; // reset counter after challenge
-  } else if (sess.isPromotionExam) {
-    if (finalScore >= 90) {
-      const oldGrade = state.user.kelas;
-      const nextGrade = Math.min(6, oldGrade + 1);
+    state.user.quizStreakCount = 0;
+  } else if (kind === 'ujian') {
+    if (finalScore >= GAME_RULES.EXAM_PASS) {
+      examPassed = true;
+      const nextGrade = Math.min(6, state.user.kelas + 1);
       state.user.kelas = nextGrade;
       state.selectedKelas = nextGrade;
       updateFaseByKelas(nextGrade);
-      if (!state.user.badgesEarned) state.user.badgesEarned = [];
-      if (!state.user.badgesEarned.includes('naik_kelas_lulus')) {
-        state.user.badgesEarned.push('naik_kelas_lulus');
-      }
-      showToast(`🎓 LUAR BIASA! Kamu LULUS Ujian dan Resmi Naik ke Kelas ${nextGrade}! 🎉`);
+      if (!state.user.badgesEarned.includes('naik_kelas_lulus')) state.user.badgesEarned.push('naik_kelas_lulus');
+      showToast(`🎓 LUAR BIASA! Kamu lulus dan naik ke Kelas ${nextGrade}! 🎉`);
       playTone('fanfare');
       launchConfetti();
     } else {
-      showToast(`Skor Ujian: ${finalScore}. Syarat lulus naik kelas adalah 90. Ayo belajar lagi dan coba lagi! 💪`);
+      showToast(`Nilai ujian ${finalScore}. Butuh ${GAME_RULES.EXAM_PASS} untuk lulus. Latihan lagi, lalu coba besok ya! 💪`);
     }
-  } else {
-    // Regular quiz increases the streak towards next Golden Challenge
+  } else if (regularLike && finalScore >= 40) {
+    // Hanya kuis yang sungguh-sungguh (minimal 1 bintang) yang membuka Golden Challenge
     state.user.quizStreakCount = (state.user.quizStreakCount || 0) + 1;
-    if (state.user.quizStreakCount >= 3) {
-      showToast('🔥 Golden Quiz Challenge Terbuka di Beranda! Raih Double XP!');
-    }
+    if (state.user.quizStreakCount === 3) showToast('🔥 Golden Quiz Challenge terbuka di Beranda! Poin 2x lipat!');
   }
 
-  // Create result transaction object
+  // Simpan hasil (hanya soal utama; ronde perbaikan tidak mengubah nilai)
   const resultRecord = {
     id: 'RES-' + Date.now().toString(36),
     quizPackageId: sess.package.id,
@@ -2152,26 +2457,52 @@ function finishQuizSession() {
     jumlahSalah: wrongCount,
     durasiDetik: durationSec,
     modeTimer: state.settings.timerMode,
-    poinDidapat: awardedScore,
-    jenis: sess.isGoldenChallenge ? 'golden' : (sess.isPromotionExam ? 'ujian' : 'reguler'),
+    poinDidapat: xpInfo.xp,
+    bintang: stars,
+    jenis: kind,
     tanggal: new Date().toISOString(),
-    soalData: sess.package.soal,
+    soalData: mainSoal.map(q => {
+      const { _hinted, ...rest } = q;
+      return rest;
+    }),
     jawabanData: sess.answers
   };
 
   saveResultsHistory(resultRecord);
   state.currentReviewResult = resultRecord;
 
-  // Award Points to User
-  if (state.user) {
-    state.user.totalPoin = (state.user.totalPoin || 0) + awardedScore;
-    checkAndAwardBadges(finalScore, resultRecord);
-    saveUserData();
-    syncUserToLeaderboard(resultRecord.mapelId, resultRecord.mapelNama, awardedScore);
-  }
+  // Poin, streak, lencana, misi, tugas
+  const fixXP = sess.fixAnswers.filter(a => a.status === 'benar').length * GAME_RULES.FIX_XP;
+  state.user.totalPoin = (state.user.totalPoin || 0) + xpInfo.xp + fixXP;
+  const newDay = registerStudyDay();
+  checkAndAwardBadges(finalScore, resultRecord);
+  const badgeXP = badgeBonusXP(badgesBefore, state.user.badgesEarned.length);
+  const missions = updateMissionsAfterQuiz({ correctCount, stars: realPkg ? stars : 0, isNewPackage: realPkg && isNewPackage, mapelId: sess.package.mapelId, kind });
+  const missionXP = missions && missions.xp ? missions.xp : 0;
+  state.user.totalPoin += badgeXP + missionXP;
+  if (sess.taskId) completeTask(sess.taskId, finalScore);
+
+  sess.summary = {
+    kind, xpInfo, stars, starChange, fixXP, badgeXP, missionXP, examPassed, newDay,
+    missionsFinished: missions && missions.finished ? missions.finished : [],
+    challenge: sess.challenge || null,
+    prevBest
+  };
+
+  saveUserData();
+  // Papan peringkat hanya menghitung poin kuis (bukan bonus misi/lencana)
+  syncUserToLeaderboard(resultRecord.mapelId, resultRecord.mapelNama, xpInfo.xp);
 
   renderResultsView(resultRecord);
   switchPage('view-results');
+
+  if (missionXP) {
+    setTimeout(() => {
+      const chest = sess.summary.missionsFinished.includes('PETI');
+      showToast(chest ? `🎁 Semua misi hari ini selesai! +${missionXP} poin` : `🎯 Misi selesai! +${missionXP} poin`);
+      if (chest) launchConfetti();
+    }, 2600);
+  }
 
   // Audio Fanfare & Confetti
   if (finalScore >= 70) {
@@ -2193,15 +2524,27 @@ function openLockedClassModal(targetGrade) {
   const desc = document.getElementById('locked-class-desc');
   const btnPromotion = document.getElementById('btn-goto-promotion-exam');
 
-  if (title) title.innerHTML = `Kelas ${targetGrade} Masih Terkunci! 🔒`;
+  if (title) title.textContent = `Kelas ${targetGrade} masih terkunci`;
   if (desc) {
-    desc.innerHTML = `Kamu saat ini terdaftar resmi di <strong>Kelas ${userGrade} SD</strong>. Agar perolehan poin dan kompetisi di papan peringkat tetap adil dan jujur, setiap siswa hanya dapat belajar dan berlomba di kelasnya.`;
+    desc.innerHTML = targetGrade < userGrade
+      ? `Kamu sudah di <strong>Kelas ${userGrade}</strong>. Hebat! Ayo terus berlatih di kelasmu sekarang.`
+      : `Kamu sekarang di <strong>Kelas ${userGrade}</strong>. Ayo jadi jagoan di kelasmu dulu, nanti kelas berikutnya terbuka!`;
   }
+  const promo = promotionStatus();
+  const needEl = document.getElementById('locked-need');
+  const gradeEl = document.getElementById('locked-grade');
+  const xpProgress = document.getElementById('locked-class-xp-progress');
+  if (needEl) needEl.textContent = promo.need;
+  if (gradeEl) gradeEl.textContent = promo.grade;
+  if (xpProgress) xpProgress.textContent = promo.starsOk ? '✓ sudah!' : `(sekarang ${promo.have}/${promo.max})`;
+  const passEl = document.getElementById('locked-pass');
+  if (passEl) passEl.textContent = GAME_RULES.EXAM_PASS;
 
   if (btnPromotion) {
-    if ((state.user && (state.user.level || 1) >= 5) && userGrade < 6) {
+    if (promo.ready && targetGrade > userGrade) {
       btnPromotion.style.display = 'block';
-      btnPromotion.textContent = `Ikuti Ujian Naik ke Kelas ${userGrade + 1} 🎓`;
+      btnPromotion.textContent = promo.triedToday ? 'Ujian bisa diulang besok ⏳' : `Ikuti Ujian Naik ke Kelas ${userGrade + 1} 🎓`;
+      btnPromotion.disabled = promo.triedToday;
     } else {
       btnPromotion.style.display = 'none';
     }
@@ -2222,6 +2565,15 @@ function openPromotionExamModal() {
   const userGrade = (state.user && state.user.kelas) ? state.user.kelas : 1;
   if (userGrade >= 6) {
     showToast('Kamu sudah berada di Kelas 6 SD (Tingkat tertinggi)! 🎓');
+    return;
+  }
+  const promo = promotionStatus();
+  if (!promo.starsOk) {
+    showToast(`Kumpulkan ${promo.need - promo.have} bintang lagi untuk membuka Ujian Naik Kelas ⭐`);
+    return;
+  }
+  if (promo.triedToday) {
+    showToast('Ujian Naik Kelas hanya 1 kali sehari. Latihan dulu, coba lagi besok ya! 💪');
     return;
   }
 
@@ -2272,7 +2624,7 @@ function startPromotionExamSession() {
     soal: examQuestions
   };
 
-  state.currentQuizSession = {
+  state.currentQuizSession = initGameSession({
     package: examPackage,
     currentIndex: 0,
     score: 0,
@@ -2282,12 +2634,16 @@ function startPromotionExamSession() {
     answeredCurrent: false,
     isPromotionExam: true,
     isGoldenChallenge: false
-  };
+  }, 'ujian');
+
+  // Satu kesempatan per hari (keluar di tengah ujian tetap terhitung)
+  state.user.examLastDate = getLocalDateString();
+  saveUserData();
 
   switchPage('view-quiz-arena');
   renderCurrentQuestion();
   startQuizTimer();
-  showToast(`Ujian Kenaikan Kelas dimulai! Syarat kelulusan: Skor minimal 90.`);
+  showToast(`Ujian Naik Kelas dimulai! Syarat lulus: nilai minimal ${GAME_RULES.EXAM_PASS}.`);
 }
 
 // ==========================================================================
@@ -2326,7 +2682,7 @@ function launchGoldenChallengeSession() {
   }
 
   const shuffledPool = fisherYatesShuffle(pool);
-  const challengeQuestions = shuffledPool.slice(0, 10).map((q, idx) => {
+  const challengeQuestions = shuffledPool.slice(0, sessionSizeFor({ kelas: userGrade }, 'golden')).map((q, idx) => {
     const shuffledQ = shuffleQuestionOptions(q, true);
     return {
       ...shuffledQ,
@@ -2345,7 +2701,7 @@ function launchGoldenChallengeSession() {
     soal: challengeQuestions
   };
 
-  state.currentQuizSession = {
+  state.currentQuizSession = initGameSession({
     package: challengePackage,
     currentIndex: 0,
     score: 0,
@@ -2355,12 +2711,12 @@ function launchGoldenChallengeSession() {
     answeredCurrent: false,
     isGoldenChallenge: true,
     isPromotionExam: false
-  };
+  }, 'golden');
 
   switchPage('view-quiz-arena');
   renderCurrentQuestion();
   startQuizTimer();
-  showToast('🔥 Golden Challenge dimulai! Raih skor minimal 80 untuk DOUBLE XP!');
+  showToast('🔥 Golden Challenge dimulai! Raih nilai minimal 80 untuk poin 2x lipat!');
 }
 
 // ==========================================================================
@@ -2370,8 +2726,9 @@ let currentParentGateAnswer = 56;
 
 function openParentalGate() {
   playTone('click');
-  const a = Math.floor(Math.random() * 7) + 3;
-  const b = Math.floor(Math.random() * 7) + 4;
+  // Hitungan 2 digit × 1 digit: mudah bagi orang dewasa, sulit ditebak anak kecil
+  const a = Math.floor(Math.random() * 17) + 13; // 13–29
+  const b = Math.floor(Math.random() * 4) + 6;   // 6–9
   currentParentGateAnswer = a * b;
 
   const qEl = document.getElementById('parent-gate-question');
@@ -2410,7 +2767,7 @@ function verifyParentalGate() {
       saveUserData();
     }
     playTone('correct');
-    showToast('Akses Mode Orang Tua Diberikan ✓');
+    showToast('Laporan belajar untuk Ayah/Bunda dibuka ✓');
   } else {
     if (errEl) errEl.style.display = 'block';
     playTone('wrong');
@@ -2851,7 +3208,7 @@ function checkAndAwardBadges(score, result) {
   // 13. Garuda Cilik (Pancasila)
   if ((mId.includes('pancasila') || mNama.includes('pancasila')) && score >= 90 && !earned.includes('sahabat_pancasila')) {
     earned.push('sahabat_pancasila');
-    showToast('🇮🇩 Bangga! Lencana: Garuda Cilik Pendidikan Pancasila terbuka!');
+    showToast('🦅 Bangga! Lencana: Garuda Cilik Pendidikan Pancasila terbuka!');
   }
 
   // 14. Peneliti IPAS
@@ -2923,6 +3280,59 @@ function checkAndAwardBadges(score, result) {
   }
 }
 
+/** Baris tambahan di halaman hasil: rincian poin, bintang baru, tantangan, misi. */
+function renderResultExtras(res) {
+  const box = document.getElementById('res-extras');
+  if (!box) return;
+  const sess = state.currentQuizSession;
+  const sum = sess && sess.summary ? sess.summary : null;
+  const lines = [];
+  if (sum) {
+    const x = sum.xpInfo;
+    if (x.base === 0 && x.fast === 0) {
+      lines.push('<div class="res-line">Belum ada jawaban benar kali ini. Baca pembahasannya, lalu coba lagi ya! 💪</div>');
+    } else if (x.note === 'replay') {
+      lines.push(`<div class="res-line">🔄 Main ulang: <b>+${x.xp} poin latihan</b>. Kalahkan nilai terbaikmu (${sum.prevBest}) untuk poin penuh!</div>`);
+    } else if (x.note === 'double') {
+      lines.push(`<div class="res-line">🔥 Poin 2x lipat: <b>+${x.xp} poin</b></div>`);
+    } else if (x.note === 'ulang') {
+      lines.push(`<div class="res-line">🔁 Latihan Ulang: <b>+${x.xp} poin</b></div>`);
+    } else {
+      lines.push(`<div class="res-line">⭐ Kamu mendapat <b>+${x.xp} poin</b>${x.note === 'improved' ? ' karena nilaimu naik!' : ''}</div>`);
+    }
+    if (x.fast > 0) lines.push(`<div class="res-line res-warn">⚡ ${x.fast} jawaban terlalu cepat tidak mendapat poin. Baca soalnya dulu ya!</div>`);
+    if (sum.starChange && sum.starChange.gained > 0) lines.push(`<div class="res-line res-good">🌟 Bintang baru di materi ini: ${starIcons(sum.starChange.after)}</div>`);
+    else if (sum.starChange && sum.starChange.after === 0 && (sum.kind === 'reguler' || sum.kind === 'tugas' || sum.kind === 'tantang')) lines.push('<div class="res-line">Raih nilai 40 untuk bintang pertamamu di materi ini ⭐</div>');
+    const bonus = (sum.fixXP || 0) + (sum.badgeXP || 0) + (sum.missionXP || 0);
+    if (bonus > 0) {
+      const parts = [];
+      if (sum.fixXP) parts.push(`perbaikan +${sum.fixXP}`);
+      if (sum.badgeXP) parts.push(`lencana +${sum.badgeXP}`);
+      if (sum.missionXP) parts.push(`misi +${sum.missionXP}`);
+      lines.push(`<div class="res-line">🎁 Bonus: ${parts.join(', ')}</div>`);
+    }
+    if (sum.newDay) lines.push(`<div class="res-line">🔥 Streak belajarmu: <b>${state.user.streak} hari</b></div>`);
+    if (sum.challenge) {
+      const ch = sum.challenge;
+      const msg = res.skor > ch.skor ? `🏆 Kamu MENANG melawan ${gEscape(ch.dari)}! (${res.skor} vs ${ch.skor})`
+        : res.skor === ch.skor ? `🤝 Seri dengan ${gEscape(ch.dari)} (${res.skor} vs ${ch.skor})`
+          : `💪 ${gEscape(ch.dari)} masih unggul (${ch.skor} vs ${res.skor}). Coba lagi!`;
+      lines.push(`<div class="res-line res-challenge">${msg}</div>`);
+    }
+    if (sum.kind === 'ujian' && !sum.examPassed) {
+      lines.push(`<div class="res-line res-warn">Butuh nilai ${GAME_RULES.EXAM_PASS} untuk naik kelas. Ujian bisa diulang besok.</div>`);
+    }
+  }
+  box.innerHTML = lines.join('');
+  box.hidden = lines.length === 0;
+
+  const challengeBtn = document.getElementById('btn-res-challenge');
+  if (challengeBtn) {
+    const ok = sum && (sum.kind === 'reguler' || sum.kind === 'tugas' || sum.kind === 'tantang') && isRealPackage(state.allQuizzes.find(q => q.id === res.quizPackageId));
+    challengeBtn.hidden = !ok;
+  }
+}
+
 function renderResultsView(res) {
   const scoreNum = document.getElementById('res-score-number');
   const scoreCircle = document.getElementById('res-score-circle');
@@ -2950,8 +3360,8 @@ function renderResultsView(res) {
     requestAnimationFrame(tick);
   }
 
-  // Bintang 1–3: selalu ada minimal 1 bintang sebagai penghargaan usaha
-  const starCount = res.skor >= 90 ? 3 : (res.skor >= 60 ? 2 : 1);
+  // Bintang 0–3 (nilai 40 / 70 / 90) — bintang inilah syarat Ujian Naik Kelas
+  const starCount = typeof res.bintang === 'number' ? res.bintang : starsForScore(res.skor);
   const starsWrap = document.getElementById('res-stars');
   if (starsWrap) {
     starsWrap.querySelectorAll('.result-star').forEach((star, i) => {
@@ -2989,7 +3399,31 @@ function renderResultsView(res) {
   if (statDuration) {
     const m = Math.floor(res.durasiDetik / 60);
     const s = res.durasiDetik % 60;
-    statDuration.textContent = m > 0 ? `${m}m ${s}s` : `${s}d`;
+    statDuration.textContent = `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  // Rincian poin, bintang baru, tantangan teman
+  renderResultExtras(res);
+
+  // Urutan tombol: skor rendah → pembahasan dulu; skor tinggi → lanjut materi lain
+  const btnPrimary = document.getElementById('btn-res-primary');
+  const btnSecondary = document.getElementById('btn-res-secondary');
+  const btnHome = document.getElementById('btn-res-home');
+  const isSpecial = res.jenis === 'ujian' || res.jenis === 'golden';
+  if (btnPrimary && btnSecondary && btnHome) {
+    if (res.skor >= 80) {
+      btnPrimary.innerHTML = '🗺️ Main Materi Lain';
+      btnPrimary.onclick = () => switchPage('view-dashboard');
+      btnSecondary.innerHTML = '💡 Lihat Pembahasan';
+      btnSecondary.onclick = () => openReviewPage();
+      btnHome.style.display = 'none';
+    } else {
+      btnPrimary.innerHTML = '💡 Lihat Pembahasan';
+      btnPrimary.onclick = () => openReviewPage();
+      btnSecondary.innerHTML = isSpecial ? '🏠 Kembali ke Beranda' : '🔄 Main Lagi';
+      btnSecondary.onclick = isSpecial ? () => switchPage('view-dashboard') : () => retryCurrentQuiz();
+      btnHome.style.display = isSpecial ? 'none' : '';
+    }
   }
 
   const subText = document.querySelector('#view-results .result-sub-text');
@@ -3043,7 +3477,9 @@ function openReviewPage(resultObj = null) {
     const card = document.createElement('div');
     card.className = 'review-item-card';
 
-    const userAnsText = userChoice >= 0 ? `${letters[userChoice]}. ${soal.pilihan[userChoice]}` : 'Tidak dijawab (Waktu habis)';
+    let userAnsText = userChoice >= 0 ? `${letters[userChoice]}. ${soal.pilihan[userChoice]}` : 'Tidak dijawab (Waktu habis)';
+    if (userAns && userAns.jawabanTeks) userAnsText = userAns.jawabanTeks;
+    if (userAns && userAns.percobaan === 2) userAnsText += ' (percobaan kedua)';
     const correctAnsText = `${letters[soal.jawabanBenar]}. ${soal.pilihan[soal.jawabanBenar]}`;
 
     card.innerHTML = `
@@ -3337,19 +3773,55 @@ function handleLeaderboardFilterChange() {
   renderLeaderboardView();
 }
 
+/** Nama ringkas untuk papan peringkat: "Budi Santoso" → "Budi S." (privasi anak). */
+function shortDisplayName(nama) {
+  const full = String(nama || 'Teman Belajar').trim();
+  if (full === 'Teman Belajar') return full;
+  const parts = full.split(/\s+/);
+  if (parts.length <= 1) return parts[0];
+  return `${parts[0]} ${parts[1].charAt(0).toUpperCase()}.`;
+}
+
+function isSelfLeaderboardItem(item) {
+  if (item.self) return true;
+  if (!state.user || !state.user.nama || !item.nama) return false;
+  if (item.ownerId) return item.ownerId === state.user.id;
+  const sameName = item.nama.toLowerCase() === state.user.nama.toLowerCase() && item.kelas === state.user.kelas;
+  // Entri yang dibuat di HP ini (id "lb-u-") selalu milik pemain sendiri
+  if (String(item.id || '').startsWith('lb-u-')) return sameName;
+  if (typeof Cloud !== 'undefined' && Cloud.enabled()) return false;
+  return sameName;
+}
+
 function renderLeaderboardView() {
   const podiumContainer = document.getElementById('lb-podium-container');
   const tableContainer = document.getElementById('lb-table-container');
   const gradeFilter = document.getElementById('filter-lb-grade');
   const mapelFilter = document.getElementById('filter-lb-mapel');
   const headerSubtitle = document.getElementById('lb-header-subtitle');
+  const meCard = document.getElementById('lb-me-card');
 
   if (!podiumContainer || !tableContainer) return;
 
   const targetGrade = gradeFilter ? gradeFilter.value : 'all';
   const targetMapel = mapelFilter ? mapelFilter.value : 'all';
 
-  let list = [...state.leaderboardData];
+  // Periode: minggu ini (direset tiap Senin) atau sepanjang masa
+  const wk = currentWeekKey();
+  const hasWeekly = state.leaderboardData.some(it => it.weekPoin !== undefined && it.weekPoin !== null);
+  const period = hasWeekly ? (state.lbPeriod || 'week') : 'all';
+  const periodBox = document.getElementById('lb-period-toggle');
+  if (periodBox) {
+    periodBox.hidden = !hasWeekly;
+    periodBox.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.period === period);
+      b.setAttribute('aria-pressed', b.dataset.period === period ? 'true' : 'false');
+    });
+  }
+  const pointsOf = it => (period === 'week' ? (it.week === wk ? (it.weekPoin || 0) : 0) : it.totalPoin);
+
+  let list = state.leaderboardData.map(it => ({ ...it, totalPoin: pointsOf(it) }));
+  if (period === 'week') list = list.filter(it => it.totalPoin > 0);
 
   // 1. Filter by Tingkat Kelas
   if (targetGrade !== 'all') {
@@ -3361,20 +3833,16 @@ function renderLeaderboardView() {
   if (targetMapel !== 'all') {
     list = list.filter(item => item.mapelId === targetMapel);
   } else {
-    // If "Semua Mata Pelajaran", aggregate points per student so each student appears once with their total points
+    // "Semua Mata Pelajaran": jumlahkan poin per siswa agar tiap siswa muncul sekali
     const studentMap = {};
     list.forEach(item => {
       const key = item.pid ? `pid_${item.pid}` : `${item.nama.toLowerCase()}_k${item.kelas}`;
       if (!studentMap[key]) {
-        studentMap[key] = {
-          ...item,
-          totalPoin: item.totalPoin,
-          sekolah: item.sekolah || 'SD Merdeka',
-          mapelNama: targetGrade === 'all' ? 'Semua Pelajaran' : 'Akumulasi Mapel'
-        };
+        studentMap[key] = { ...item, sekolah: item.sekolah || 'SD Merdeka', mapelNama: '' };
       } else {
         studentMap[key].totalPoin += item.totalPoin;
         studentMap[key].streak = Math.max(studentMap[key].streak || 1, item.streak || 1);
+        studentMap[key].self = studentMap[key].self || item.self;
       }
     });
     list = Object.values(studentMap);
@@ -3382,76 +3850,79 @@ function renderLeaderboardView() {
 
   list.sort((a, b) => b.totalPoin - a.totalPoin);
 
-  // Update dynamic subtitle
   if (headerSubtitle) {
-    const gradeLabel = targetGrade === 'all' ? 'Seluruh Kelas (1–6 SD)' : `Kelas ${targetGrade} SD`;
-    let mapelLabel = 'Semua Mata Pelajaran';
+    const gradeLabel = targetGrade === 'all' ? 'Semua kelas' : `Kelas ${targetGrade}`;
+    let mapelLabel = 'semua pelajaran';
     if (targetMapel !== 'all' && mapelFilter && mapelFilter.selectedIndex >= 0) {
       mapelLabel = mapelFilter.options[mapelFilter.selectedIndex].text;
     }
-    headerSubtitle.textContent = `Papan Peringkat Terverifikasi: ${gradeLabel} • ${mapelLabel}`;
+    headerSubtitle.textContent = `${gradeLabel} • ${mapelLabel}${period === 'week' ? ' • direset setiap Senin' : ''}`;
   }
 
-  // Render Podium (Top 3)
+  // Kartu "Posisimu": pemain selalu tahu di mana dirinya
+  const myIndex = list.findIndex(isSelfLeaderboardItem);
+  if (meCard) {
+    const av = getAvatarObject(state.user ? state.user.avatar : 'kucing');
+    if (state.currentRole === 'teacher') {
+      meCard.innerHTML = '';
+      meCard.hidden = true;
+    } else if (myIndex >= 0) {
+      const me = list[myIndex];
+      const ahead = myIndex > 0 ? list[myIndex - 1].totalPoin - me.totalPoin : 0;
+      meCard.hidden = false;
+      meCard.innerHTML = `
+        <div class="lb-me-rank">#${myIndex + 1}</div>
+        <div class="lb-me-avatar ${avatarFrameClass(state.user.level || 1)}${(state.user.level || 1) >= 7 ? ' has-crown' : ''}" aria-hidden="true">${av.emoji}</div>
+        <div class="lb-me-info">
+          <strong>Posisimu: peringkat ${myIndex + 1} dari ${list.length}</strong>
+          <span>${myIndex === 0 ? 'Kamu juara 1! Pertahankan ya 👑' : `Butuh ${ahead + 1} poin lagi untuk naik 1 peringkat 🚀`}</span>
+        </div>
+        <div class="lb-me-pts">⭐ ${me.totalPoin}</div>
+        ${(!state.user || state.user.nama === 'Teman Belajar') ? '<button type="button" class="btn btn-primary btn-sm lb-me-cta" onclick="openProfileModal(false)">Isi Namaku</button>' : ''}`;
+    } else {
+      const isGuestName = !state.user || !state.user.nama || state.user.nama === 'Teman Belajar';
+      meCard.hidden = false;
+      meCard.innerHTML = `
+        <div class="lb-me-avatar" aria-hidden="true">${av.emoji}</div>
+        <div class="lb-me-info">
+          <strong>${isGuestName ? 'Kamu belum ada di papan peringkat' : (period === 'week' ? 'Minggu ini kamu belum dapat poin' : 'Namamu belum muncul di sini')}</strong>
+          <span>${isGuestName ? 'Tulis nama panggilanmu dulu, lalu selesaikan kuis untuk ikut berlomba!' : (period === 'week' ? 'Selesaikan kuis untuk masuk peringkat minggu ini!' : 'Selesaikan kuis di kelas & pelajaran ini untuk masuk peringkat!')}</span>
+        </div>
+        ${isGuestName ? '<button type="button" class="btn btn-primary btn-sm" onclick="openProfileModal(false)">Isi Nama</button>' : ''}`;
+    }
+  }
+
+  // Podium (Top 3) — hanya bila minimal 3 pemain agar tidak terlihat kosong
   podiumContainer.innerHTML = '';
-  const top1 = list[0];
-  const top2 = list[1];
-  const top3 = list[2];
-
-  if (top2) {
-    const av2 = getAvatarObject(top2.avatar);
-    podiumContainer.innerHTML += `
-      <div class="podium-item podium-second">
+  podiumContainer.hidden = list.length < 3;
+  const podiumItem = (item, place) => {
+    if (!item) return '';
+    const av = getAvatarObject(item.avatar);
+    const cls = place === 1 ? 'podium-first' : (place === 2 ? 'podium-second' : 'podium-third');
+    return `
+      <div class="podium-item ${cls}${isSelfLeaderboardItem(item) ? ' is-me' : ''}">
         <div class="podium-avatar-wrap">
-          <div class="podium-avatar">${av2.emoji}</div>
+          ${place === 1 ? '<div class="podium-crown">👑</div>' : ''}
+          <div class="podium-avatar">${av.emoji}</div>
         </div>
-        <div class="podium-name">${top2.nama}</div>
-        <div class="podium-school">🏫 ${top2.sekolah || 'SD Merdeka'}</div>
-        <div class="podium-points">${top2.totalPoin} Poin</div>
-        <div class="podium-block">2</div>
-      </div>
-    `;
+        <div class="podium-name">${shortDisplayName(item.nama)}</div>
+        <div class="podium-school">🏫 ${item.sekolah || 'SD Merdeka'}</div>
+        <div class="podium-points">${item.totalPoin} Poin</div>
+        <div class="podium-block">${place}</div>
+      </div>`;
+  };
+  if (list.length >= 3) {
+    podiumContainer.innerHTML = podiumItem(list[1], 2) + podiumItem(list[0], 1) + podiumItem(list[2], 3);
   }
 
-  if (top1) {
-    const av1 = getAvatarObject(top1.avatar);
-    podiumContainer.innerHTML += `
-      <div class="podium-item podium-first">
-        <div class="podium-avatar-wrap">
-          <div class="podium-crown">👑</div>
-          <div class="podium-avatar">${av1.emoji}</div>
-        </div>
-        <div class="podium-name">${top1.nama}</div>
-        <div class="podium-school">🏫 ${top1.sekolah || 'SD Merdeka'}</div>
-        <div class="podium-points">${top1.totalPoin} Poin</div>
-        <div class="podium-block">1</div>
-      </div>
-    `;
-  }
-
-  if (top3) {
-    const av3 = getAvatarObject(top3.avatar);
-    podiumContainer.innerHTML += `
-      <div class="podium-item podium-third">
-        <div class="podium-avatar-wrap">
-          <div class="podium-avatar">${av3.emoji}</div>
-        </div>
-        <div class="podium-name">${top3.nama}</div>
-        <div class="podium-school">🏫 ${top3.sekolah || 'SD Merdeka'}</div>
-        <div class="podium-points">${top3.totalPoin} Poin</div>
-        <div class="podium-block">3</div>
-      </div>
-    `;
-  }
-
-  // Render Table List
+  // Tabel peringkat
   tableContainer.innerHTML = '';
   if (list.length === 0) {
     tableContainer.innerHTML = `
-      <div style="text-align: center; padding: 2.5rem 1rem; color: #64748B;">
-        <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🌟</div>
-        <h4 style="font-size: 1.1rem; color: #1E293B; margin-bottom: 0.25rem;">Belum Ada Nilai di Peringkat Ini</h4>
-        <p style="font-size: 0.88rem;">Jadilah siswa pertama yang menyelesaikan kuis pada kelas dan mata pelajaran ini!</p>
+      <div class="empty-state">
+        <div class="empty-state-icon">🌟</div>
+        <h4>${period === 'week' ? 'Minggu ini belum ada nilai' : 'Belum ada nilai di sini'}</h4>
+        <p>${period === 'week' ? 'Peringkat minggu ini dimulai dari nol setiap Senin. Jadilah yang pertama!' : 'Jadilah yang pertama menyelesaikan kuis di kelas dan pelajaran ini!'}</p>
       </div>
     `;
     return;
@@ -3460,22 +3931,23 @@ function renderLeaderboardView() {
   list.forEach((item, index) => {
     const av = getAvatarObject(item.avatar);
     const row = document.createElement('div');
-    row.className = 'lb-row';
+    const mine = isSelfLeaderboardItem(item);
+    row.className = `lb-row${mine ? ' is-me' : ''}`;
 
     let rankClass = '';
     if (index === 0) rankClass = 'gold';
     else if (index === 1) rankClass = 'silver';
     else if (index === 2) rankClass = 'bronze';
 
-    const mapelBadge = item.mapelNama ? `<span style="background: #EEF2FF; color: #4338CA; font-size: 0.72rem; padding: 2px 7px; border-radius: 9999px; font-weight: 700; margin-left: 4px;">${item.mapelNama}</span>` : '';
+    const mapelBadge = item.mapelNama ? `<span class="lb-mapel-pill">${item.mapelNama}</span>` : '';
 
     row.innerHTML = `
       <div class="lb-rank ${rankClass}">${index + 1}</div>
       <div class="lb-user">
-        <div class="lb-user-avatar">${av.emoji}</div>
+        <div class="lb-user-avatar" aria-hidden="true">${av.emoji}</div>
         <div class="lb-user-info">
-          <h5>${item.nama} ${mapelBadge}</h5>
-          <span>Kelas ${item.kelas} SD • 🏫 ${item.sekolah || 'SD Merdeka'} • 🔥 ${item.streak || 1} Hari</span>
+          <h5>${shortDisplayName(item.nama)}${mine ? ' <span class="lb-you-pill">Kamu</span>' : ''} ${mapelBadge}</h5>
+          <span>Kelas ${item.kelas} • 🏫 ${item.sekolah || 'SD Merdeka'} • 🔥 ${item.streak || 1} hari</span>
         </div>
       </div>
       <div class="lb-pts">⭐ ${item.totalPoin}</div>
@@ -3494,12 +3966,22 @@ function renderAnalyticsView() {
   const favMapelEl = document.getElementById('analytics-fav-mapel');
   const highMateriEl = document.getElementById('analytics-highest-materi');
   const practiceMateriEl = document.getElementById('analytics-practice-materi');
+  const emptyBox = document.getElementById('analytics-empty');
+  const emptyTitle = document.getElementById('analytics-empty-title');
+  const emptyText = document.getElementById('analytics-empty-text');
+
+  // Kotak penjelasan saat data masih sedikit (kurang dari 3 kuis)
+  if (emptyBox) {
+    emptyBox.hidden = totalCompleted >= 3;
+    if (emptyTitle) emptyTitle.textContent = totalCompleted === 0 ? 'Belum ada kuis yang selesai' : `Baru ${totalCompleted} kuis selesai`;
+    if (emptyText) emptyText.textContent = `Selesaikan ${3 - Math.min(totalCompleted, 3)} kuis lagi, nanti statistik dan grafikmu makin lengkap.`;
+  }
 
   if (totalCompleted === 0) {
     if (avgEl) avgEl.textContent = '-';
-    if (favMapelEl) favMapelEl.textContent = 'Belum Ada Data';
-    if (highMateriEl) highMateriEl.textContent = 'Belum Ada Data';
-    if (practiceMateriEl) practiceMateriEl.textContent = 'Belum Ada Data';
+    if (favMapelEl) favMapelEl.textContent = '-';
+    if (highMateriEl) highMateriEl.textContent = '-';
+    if (practiceMateriEl) practiceMateriEl.textContent = '-';
     drawStatsChart();
     return;
   }
@@ -3507,18 +3989,28 @@ function renderAnalyticsView() {
   const totalScores = userResults.reduce((a, b) => a + b.skor, 0);
   if (avgEl) avgEl.textContent = Math.round(totalScores / totalCompleted);
 
-  // Subject frequency
+  // Mapel yang paling sering dimainkan
   const mapelCount = {};
   userResults.forEach(r => {
     mapelCount[r.mapelNama] = (mapelCount[r.mapelNama] || 0) + 1;
   });
-  const favMapel = Object.keys(mapelCount).reduce((a, b) => mapelCount[a] > mapelCount[b] ? a : b);
+  const favMapel = Object.keys(mapelCount).reduce((a, b) => mapelCount[a] >= mapelCount[b] ? a : b);
   if (favMapelEl) favMapelEl.textContent = favMapel;
 
-  // Best score topic
-  const sorted = [...userResults].sort((a, b) => b.skor - a.skor);
-  if (highMateriEl) highMateriEl.textContent = `${sorted[0].materiJudul} (${sorted[0].skor})`;
-  if (practiceMateriEl) practiceMateriEl.textContent = `${sorted[sorted.length - 1].materiJudul} (${sorted[sorted.length - 1].skor})`;
+  // Nilai terbaik per materi, lalu ambil yang tertinggi & terendah (tidak boleh materi yang sama)
+  const bestPerMateri = {};
+  userResults.forEach(r => {
+    if (!(r.materiJudul in bestPerMateri) || r.skor > bestPerMateri[r.materiJudul]) bestPerMateri[r.materiJudul] = r.skor;
+  });
+  const ranked = Object.entries(bestPerMateri).sort((a, b) => b[1] - a[1]);
+  const [hiName, hiScore] = ranked[0];
+  if (highMateriEl) highMateriEl.textContent = `${hiName} (${hiScore})`;
+  if (practiceMateriEl) {
+    const last = ranked[ranked.length - 1];
+    practiceMateriEl.textContent = (ranked.length > 1 && last[1] < 80)
+      ? `${last[0]} (${last[1]})`
+      : (ranked.length > 1 ? 'Semua bagus! 🎉' : '-');
+  }
 
   drawStatsChart();
 }
@@ -3526,44 +4018,70 @@ function renderAnalyticsView() {
 function drawStatsChart() {
   const canvas = document.getElementById('stats-chart-canvas');
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
 
+  // Kanvas tajam di HP (ikut lebar kartu & kepadatan layar)
+  const cssW = Math.max(260, Math.round(canvas.parentElement ? canvas.parentElement.clientWidth : 600));
+  const cssH = cssW < 480 ? 200 : 240;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = cssW * dpr;
+  canvas.height = cssH * dpr;
+  canvas.style.width = `${cssW}px`;
+  canvas.style.height = `${cssH}px`;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = cssW;
+  const h = cssH;
   ctx.clearRect(0, 0, w, h);
 
   const isDark = state.settings.theme === 'dark' || document.documentElement.getAttribute('data-theme') === 'dark';
   const textColor = isDark ? '#F8FAFC' : '#1E293B';
   const mutedTextColor = isDark ? '#94A3B8' : '#64748B';
+  const gridColor = isDark ? 'rgba(148,163,184,0.18)' : 'rgba(100,116,139,0.15)';
 
   const userResults = getUserResultsHistory();
   const data = userResults.slice(0, 8).reverse().map(r => r.skor);
-  if (data.length === 0) {
+  if (data.length < 2) {
     ctx.fillStyle = mutedTextColor;
-    ctx.font = '14px Plus Jakarta Sans, sans-serif';
+    ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Belum ada riwayat kuis untuk siswa ini', w / 2, h / 2);
+    ctx.fillText(data.length === 0 ? 'Grafik muncul setelah kamu main kuis 📈' : 'Main 1 kuis lagi untuk melihat grafikmu 📈', w / 2, h / 2);
     return;
   }
 
-  // Draw chart grid & bars
-  const padLeft = 30;
-  const padBottom = 25;
-  const chartW = w - padLeft - 20;
-  const chartH = h - padBottom - 20;
-  const barWidth = Math.min(36, chartW / data.length - 12);
+  const padLeft = 34;
+  const padRight = 12;
+  const padTop = 22;
+  const padBottom = 26;
+  const chartW = w - padLeft - padRight;
+  const chartH = h - padTop - padBottom;
+
+  // Garis bantu 0 / 50 / 100
+  ctx.font = '11px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'right';
+  [0, 50, 100].forEach(v => {
+    const y = padTop + chartH - (v / 100) * chartH;
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padLeft, y);
+    ctx.lineTo(w - padRight, y);
+    ctx.stroke();
+    ctx.fillStyle = mutedTextColor;
+    ctx.fillText(String(v), padLeft - 6, y + 4);
+  });
+
+  const slot = chartW / data.length;
+  const barWidth = Math.min(40, slot * 0.6);
 
   data.forEach((score, i) => {
-    const x = padLeft + (i * (chartW / data.length)) + 10;
-    const barH = (score / 100) * chartH;
-    const y = h - padBottom - barH;
+    const x = padLeft + i * slot + (slot - barWidth) / 2;
+    const barH = Math.max(2, (score / 100) * chartH);
+    const y = padTop + chartH - barH;
 
-    // Bar gradient
     const grad = ctx.createLinearGradient(0, y, 0, y + barH);
-    grad.addColorStop(0, '#4F46E5');
-    grad.addColorStop(1, '#06B6D4');
+    grad.addColorStop(0, score >= 70 ? '#10B981' : '#6366F1');
+    grad.addColorStop(1, score >= 70 ? '#34D399' : '#06B6D4');
     ctx.fillStyle = grad;
-
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
       ctx.roundRect(x, y, barWidth, barH, [6, 6, 0, 0]);
@@ -3572,41 +4090,80 @@ function drawStatsChart() {
     }
     ctx.fill();
 
-    // Value text
     ctx.fillStyle = textColor;
-    ctx.font = 'bold 11px Fredoka, sans-serif';
+    ctx.font = 'bold 12px Fredoka, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`${score}`, x + barWidth / 2, y - 5);
+    ctx.fillText(`${score}`, x + barWidth / 2, y - 6);
 
-    // X Axis label
     ctx.fillStyle = mutedTextColor;
-    ctx.font = '10px Plus Jakarta Sans, sans-serif';
-    ctx.fillText(`K${i + 1}`, x + barWidth / 2, h - 8);
+    ctx.font = '11px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(i === data.length - 1 ? 'Terbaru' : `#${i + 1}`, x + barWidth / 2, h - 8);
   });
 }
 
 // ==========================================================================
 // 16. BADGES SHOWCASE
 // ==========================================================================
+function repairBadgeState() {
+  // Versi lama memberi lencana "Quiz Pertama" sebelum kuis apa pun dikerjakan
+  if (!state.user || !Array.isArray(state.user.badgesEarned)) return;
+  if (state.user.badgesEarned.includes('quiz_pertama') && getUserResultsHistory().length === 0) {
+    state.user.badgesEarned = state.user.badgesEarned.filter(id => id !== 'quiz_pertama');
+    try { localStorage.setItem(APP_STORAGE_KEYS.PROFILE, JSON.stringify(state.user)); } catch (e) {}
+  }
+}
+
 function renderBadgesShowcase() {
   const grid = document.getElementById('badges-showcase-grid');
   if (!grid) return;
 
-  const earnedIds = state.user && state.user.badgesEarned ? state.user.badgesEarned : ['quiz_pertama'];
+  const earnedIds = state.user && Array.isArray(state.user.badgesEarned) ? state.user.badgesEarned : [];
   grid.innerHTML = '';
 
-  BADGE_DEFINITIONS.forEach(b => {
+  // Lencana yang sudah didapat tampil paling depan
+  const sorted = [...BADGE_DEFINITIONS].sort((a, b) =>
+    Number(earnedIds.includes(b.id)) - Number(earnedIds.includes(a.id)));
+
+  sorted.forEach(b => {
     const isUnlocked = earnedIds.includes(b.id);
     const item = document.createElement('div');
     item.className = `badge-card-item ${isUnlocked ? '' : 'locked'}`;
+    item.setAttribute('aria-label', `${b.nama}: ${isUnlocked ? 'sudah didapat' : 'belum didapat'}. ${b.deskripsi}`);
 
     item.innerHTML = `
-      <div class="badge-card-icon">${b.icon}</div>
+      <div class="badge-card-icon" aria-hidden="true">${b.icon}</div>
       <div class="badge-card-title">${b.nama}</div>
       <div class="badge-card-desc">${b.deskripsi}</div>
+      ${isUnlocked ? '' : '<div class="badge-card-lock" aria-hidden="true">🔒</div>'}
     `;
     grid.appendChild(item);
   });
+
+  const progressText = document.getElementById('badges-progress-text');
+  const earnedCount = BADGE_DEFINITIONS.filter(b => earnedIds.includes(b.id)).length;
+  if (progressText) {
+    progressText.textContent = earnedCount === 0
+      ? `0 dari ${BADGE_DEFINITIONS.length} lencana. Selesaikan kuis pertamamu untuk lencana pertama! 🎯`
+      : `Kamu sudah punya ${earnedCount} dari ${BADGE_DEFINITIONS.length} lencana. Terus kumpulkan!`;
+  }
+  const toggleBtn = document.getElementById('btn-toggle-badges');
+  if (toggleBtn) {
+    const expanded = !grid.classList.contains('is-collapsed');
+    toggleBtn.textContent = expanded ? 'Tampilkan lebih sedikit' : `Lihat semua (${BADGE_DEFINITIONS.length})`;
+    toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  }
+}
+
+function toggleBadgesShowcase() {
+  const grid = document.getElementById('badges-showcase-grid');
+  if (!grid) return;
+  grid.classList.toggle('is-collapsed');
+  playTone('click');
+  renderBadgesShowcase();
+  if (grid.classList.contains('is-collapsed')) {
+    const title = document.getElementById('btn-toggle-badges');
+    if (title) title.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
 
 // ==========================================================================
@@ -4558,12 +5115,14 @@ function switchTeacherTab(tabName) {
   const tabAddBtn = document.getElementById('tab-btn-add-q');
   const tabListBtn = document.getElementById('tab-btn-list-q');
   const tabCloudBtn = document.getElementById('tab-btn-cloud-q');
+  const tabRekapBtn = document.getElementById('tab-btn-rekap-q');
   const tabAddContent = document.getElementById('teacher-tab-add');
   const tabListContent = document.getElementById('teacher-tab-list');
   const tabCloudContent = document.getElementById('teacher-tab-cloud');
+  const tabRekapContent = document.getElementById('teacher-tab-rekap');
 
-  [tabAddBtn, tabListBtn, tabCloudBtn].forEach(b => b && b.classList.remove('active'));
-  [tabAddContent, tabListContent, tabCloudContent].forEach(c => c && (c.style.display = 'none'));
+  [tabAddBtn, tabListBtn, tabCloudBtn, tabRekapBtn].forEach(b => b && b.classList.remove('active'));
+  [tabAddContent, tabListContent, tabCloudContent, tabRekapContent].forEach(c => c && (c.style.display = 'none'));
 
   if (tabName === 'add') {
     if (tabAddBtn) tabAddBtn.classList.add('active');
@@ -4576,6 +5135,10 @@ function switchTeacherTab(tabName) {
     if (tabCloudBtn) tabCloudBtn.classList.add('active');
     if (tabCloudContent) tabCloudContent.style.display = 'block';
     loadCloudSettingsUI();
+  } else if (tabName === 'rekap') {
+    if (tabRekapBtn) tabRekapBtn.classList.add('active');
+    if (tabRekapContent) tabRekapContent.style.display = 'block';
+    loadTeacherRekap();
   }
 }
 
@@ -4959,7 +5522,7 @@ function setupModals() {
       const gradeVal = selectGradeEl ? parseInt(selectGradeEl.value, 10) : 1;
 
       if (!state.user) {
-        state.user = { id: 'USR-' + Date.now().toString(36), avatar: 'kucing', totalPoin: 0, level: 1, streak: 1, badgesEarned: ['quiz_pertama'], kelasLocked: true, quizStreakCount: 0 };
+        state.user = { id: 'USR-' + Date.now().toString(36), avatar: 'kucing', totalPoin: 0, level: 1, streak: 1, badgesEarned: [], kelasLocked: true, quizStreakCount: 0 };
       }
 
       state.user.nama = nameVal;
@@ -4977,6 +5540,7 @@ function setupModals() {
         updateFaseByKelas(state.user.kelas);
       }
 
+      if (typeof finishOnboarding === 'function') finishOnboarding();
       saveUserData();
       syncUserToLeaderboard();
       renderFaseAndGradeCards();
@@ -4995,12 +5559,13 @@ function setupModals() {
   if (btnGuest) {
     btnGuest.addEventListener('click', () => {
       if (!state.user) {
-        state.user = { id: 'USR-' + Date.now().toString(36), nama: 'Teman Belajar', sekolah: 'SD Merdeka', avatar: 'kucing', kelas: 1, kelasLocked: true, quizStreakCount: 0, totalPoin: 0, level: 1, streak: 1, badgesEarned: ['quiz_pertama'] };
+        state.user = { id: 'USR-' + Date.now().toString(36), nama: 'Teman Belajar', sekolah: 'SD Merdeka', avatar: 'kucing', kelas: 1, kelasLocked: true, quizStreakCount: 0, totalPoin: 0, level: 1, streak: 1, badgesEarned: [] };
       }
       state.user.nama = state.user.nama || 'Teman Belajar';
       state.user.sekolah = state.user.sekolah || 'SD Merdeka';
       state.user.kelas = state.user.kelas || 1;
       state.user.kelasLocked = true;
+      if (typeof finishOnboarding === 'function') finishOnboarding();
       saveUserData();
       updateDashboardStats();
       renderSubjectsGrid();
@@ -5033,129 +5598,132 @@ function setupModals() {
     });
   });
 
-  // Open Google Auth Simulation Modal
-  const btnGoogle = document.getElementById('btn-google-login');
-  if (btnGoogle) {
-    btnGoogle.addEventListener('click', () => {
-      const gNameInput = document.getElementById('google-auth-name');
-      const gSchoolInput = document.getElementById('google-auth-school');
-      const gEmailInput = document.getElementById('google-auth-email');
-      if (gNameInput && state.user && state.user.nama && state.user.nama !== 'Teman Belajar') {
-        gNameInput.value = state.user.nama;
-      }
-      if (gSchoolInput && state.user && state.user.sekolah) {
-        gSchoolInput.value = state.user.sekolah;
-      }
-      if (gEmailInput && state.user && state.user.email) {
-        gEmailInput.value = state.user.email;
-      }
-      document.getElementById('modal-google-auth').classList.add('show');
-    });
+  // Tombol Esc menutup jendela paling atas (kecuali pemilihan peran pertama kali)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const open = [...document.querySelectorAll('.modal-overlay.show')];
+    const top = open[open.length - 1];
+    if (!top) return;
+    if (top.id === 'modal-role-selector' && !state.currentRole) return;
+    top.classList.remove('show');
+  });
+}
+
+function syncSettingsUI() {
+  const headerSound = document.getElementById('btn-toggle-sound');
+  if (headerSound) {
+    headerSound.textContent = state.settings.sound ? '🔊' : '🔇';
+    headerSound.classList.toggle('muted', !state.settings.sound);
+    headerSound.setAttribute('aria-pressed', state.settings.sound ? 'true' : 'false');
+    const label = state.settings.sound ? 'Matikan efek suara' : 'Nyalakan efek suara';
+    headerSound.title = label;
+    headerSound.setAttribute('aria-label', label);
   }
-
-  const btnConfirmGoogle = document.getElementById('btn-confirm-google-auth');
-  if (btnConfirmGoogle) {
-    btnConfirmGoogle.addEventListener('click', () => {
-      const gEmail = document.getElementById('google-auth-email').value.trim();
-      const gName = document.getElementById('google-auth-name').value.trim();
-      const gSchool = document.getElementById('google-auth-school') ? document.getElementById('google-auth-school').value.trim() : '';
-
-      if (!gName) {
-        alert('Harap masukkan nama Anda');
-        return;
-      }
-
-      state.user.nama = gName;
-      state.user.sekolah = gSchool || 'SD Merdeka';
-      state.user.email = gEmail || `${gName.toLowerCase().replace(/\s+/g, '')}@gmail.com`;
-      state.user.isGuest = false;
-
-      saveUserData();
-      syncUserToLeaderboard();
-      updateDashboardStats();
-      renderSubjectsGrid();
-      renderHistoryView();
-      renderAnalyticsView();
-      document.getElementById('modal-google-auth').classList.remove('show');
-      showToast(`Berhasil masuk sebagai ${gName}! Asal sekolah: ${state.user.sekolah}`);
-      playTone('correct');
-    });
+  const soundSwitch = document.getElementById('settings-sound-toggle');
+  if (soundSwitch) soundSwitch.checked = Boolean(state.settings.sound);
+  const ttsSwitch = document.getElementById('settings-tts-toggle');
+  if (ttsSwitch) ttsSwitch.checked = Boolean(state.settings.tts);
+  const musicSwitch = document.getElementById('settings-music-toggle');
+  if (musicSwitch) musicSwitch.checked = Boolean(state.settings.music);
+  const timerModeSelect = document.getElementById('select-timer-mode');
+  if (timerModeSelect) timerModeSelect.value = state.settings.timerMode;
+  const selectThemeMode = document.getElementById('select-theme-mode');
+  if (selectThemeMode) selectThemeMode.value = state.settings.theme || 'light';
+  const settingsRoleLabel = document.getElementById('settings-current-role-label');
+  if (settingsRoleLabel) {
+    settingsRoleLabel.textContent = (state.currentRole === 'teacher') ? '👨‍🏫 Guru' : '🎒 Siswa';
   }
+}
+
+function openSettingsModal() {
+  playTone('click');
+  syncSettingsUI();
+  const modal = document.getElementById('modal-settings');
+  if (modal) modal.classList.add('show');
+}
+
+function closeSettingsModal() {
+  const modal = document.getElementById('modal-settings');
+  if (modal) modal.classList.remove('show');
+}
+
+function setSoundEnabled(enabled) {
+  state.settings.sound = Boolean(enabled);
+  saveUserSettings();
+  syncSettingsUI();
+  showToast(state.settings.sound ? 'Efek suara nyala 🔊' : 'Efek suara mati 🔇');
+  if (state.settings.sound) playTone('click');
 }
 
 function setupSettingsToggles() {
   const toggleSound = document.getElementById('btn-toggle-sound');
-  const toggleTts = document.getElementById('btn-toggle-tts');
-  const timerModeSelect = document.getElementById('select-timer-mode');
-
   if (toggleSound) {
-    toggleSound.addEventListener('click', () => {
-      state.settings.sound = !state.settings.sound;
+    toggleSound.addEventListener('click', () => setSoundEnabled(!state.settings.sound));
+  }
+
+  const soundSwitch = document.getElementById('settings-sound-toggle');
+  if (soundSwitch) {
+    soundSwitch.addEventListener('change', () => setSoundEnabled(soundSwitch.checked));
+  }
+
+  const ttsSwitch = document.getElementById('settings-tts-toggle');
+  if (ttsSwitch) {
+    ttsSwitch.addEventListener('change', () => {
+      state.settings.tts = ttsSwitch.checked;
       saveUserSettings();
-      toggleSound.classList.toggle('muted', !state.settings.sound);
-      toggleSound.innerHTML = state.settings.sound ? '🔊' : '🔇';
-      showToast(state.settings.sound ? 'Efek Suara Aktif' : 'Efek Suara Dimatikan');
-      if (state.settings.sound) playTone('click');
+      showToast(state.settings.tts ? 'Soal akan dibacakan otomatis 🗣️' : 'Pembacaan soal otomatis dimatikan');
+      if (state.settings.tts) speakText('Aku akan membacakan soal untukmu');
     });
   }
 
-  if (toggleTts) {
-    toggleTts.addEventListener('click', () => {
-      state.settings.tts = !state.settings.tts;
+  const musicSwitch = document.getElementById('settings-music-toggle');
+  if (musicSwitch) {
+    musicSwitch.addEventListener('change', () => {
+      state.settings.music = musicSwitch.checked;
       saveUserSettings();
-      toggleTts.classList.toggle('muted', !state.settings.tts);
-      showToast(state.settings.tts ? 'Narator Suara Soal Aktif' : 'Narator Suara Dimatikan');
-      if (state.settings.tts) speakText('Narator suara aktif');
+      if (state.settings.music) { getAudioContext(); Music.start(); } else Music.stop();
+      showToast(state.settings.music ? 'Musik latar nyala 🎵' : 'Musik latar mati');
     });
   }
 
+  const timerModeSelect = document.getElementById('select-timer-mode');
   if (timerModeSelect) {
-    timerModeSelect.value = state.settings.timerMode;
     timerModeSelect.addEventListener('change', () => {
       state.settings.timerMode = timerModeSelect.value;
       saveUserSettings();
-      showToast(`Mode Timer diubah ke: ${timerModeSelect.options[timerModeSelect.selectedIndex].text}`);
+      showToast(`Jenis permainan: ${timerModeSelect.options[timerModeSelect.selectedIndex].text}`);
     });
   }
 
-  // Theme Toggle Button in Header
-  const toggleThemeBtn = document.getElementById('btn-toggle-theme');
-  if (toggleThemeBtn) {
-    toggleThemeBtn.addEventListener('click', () => {
-      toggleTheme();
-    });
-  }
-
-  // Theme Select in Settings Modal
   const selectThemeMode = document.getElementById('select-theme-mode');
   if (selectThemeMode) {
-    selectThemeMode.value = state.settings.theme || 'light';
     selectThemeMode.addEventListener('change', () => {
       applyTheme(selectThemeMode.value, true);
+      if (document.getElementById('view-stats').classList.contains('active')) drawStatsChart();
     });
   }
 
-  const settingsRoleLabel = document.getElementById('settings-current-role-label');
-  if (settingsRoleLabel) {
-    settingsRoleLabel.textContent = (state.currentRole === 'teacher') ? '👨‍🏫 Mode Guru (Pendidik)' : '🎒 Mode Siswa (Anak)';
-  }
+  syncSettingsUI();
 
-  // Google Apps Script Cloud Settings Integration
-  const inputAppScript = document.getElementById('input-appscript-url');
-  if (inputAppScript) {
-    const savedUrl = getAppsScriptUrl();
-    inputAppScript.value = savedUrl;
-    updateCloudStatusBadge(savedUrl);
-  }
-
-  // TTS Speaker Button inside Quiz Arena
+  // Tombol "Baca Soal" di arena kuis
   const btnTtsSpeaker = document.getElementById('btn-tts');
   if (btnTtsSpeaker) {
     btnTtsSpeaker.addEventListener('click', () => {
-      const qText = document.getElementById('quiz-question-text');
-      if (qText) speakText(qText.textContent);
+      const sess = state.currentQuizSession;
+      const q = sess ? sess.package.soal[sess.currentIndex] : null;
+      if (q) speakQuestionWithOptions(q);
     });
   }
+
+  // Grafik statistik ikut menyesuaikan saat layar diputar / diubah ukurannya
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const statsView = document.getElementById('view-stats');
+      if (statsView && statsView.classList.contains('active')) drawStatsChart();
+    }, 200);
+  });
 }
 
 // ==========================================================================
@@ -5166,31 +5734,17 @@ function showToast(msg) {
   if (!toast) {
     toast = document.createElement('div');
     toast.id = 'app-toast';
-    toast.style.cssText = `
-      position: fixed;
-      bottom: 80px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.9);
-      color: #FFFFFF;
-      padding: 0.65rem 1.25rem;
-      border-radius: 9999px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      z-index: 300;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-      pointer-events: none;
-      transition: opacity 0.3s ease;
-      white-space: nowrap;
-    `;
+    toast.className = 'app-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
     document.body.appendChild(toast);
   }
   toast.textContent = msg;
-  toast.style.opacity = '1';
+  toast.classList.add('show');
   clearTimeout(toast._timeout);
   toast._timeout = setTimeout(() => {
-    toast.style.opacity = '0';
-  }, 2400);
+    toast.classList.remove('show');
+  }, Math.min(5000, 2200 + msg.length * 25));
 }
 
 function launchConfetti() {
